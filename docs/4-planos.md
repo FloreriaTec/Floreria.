@@ -1,92 +1,92 @@
-# Misión 4. Los planos – FloraFlow
+# Misión 4. Planos del sistema – FloraFlow
 
 ## 1. Introducción
 
-En esta misión se presenta el diseño lógico del sistema FloraFlow mediante diagramas de casos de uso, diagramas de clases y una tabla de trazabilidad.
+Esta misión presenta los planos de análisis y diseño del sistema FloraFlow, tomando como base los requisitos funcionales y no funcionales establecidos en la Misión 3.
 
-Estos elementos permiten representar las interacciones entre los actores, las funcionalidades del sistema, su estructura interna y la relación entre los requisitos y los componentes diseñados.
+Se incluyen:
+
+- Diagrama de casos de uso.
+- Diagrama de clases.
+- Tabla de trazabilidad entre requisitos, casos de uso, clases y pasos del proceso.
+
+El diseño conserva la restricción principal del caso 12: cada repartidor tiene un máximo de entregas por día.
 
 ## 2. Diagrama de casos de uso
 
-### 2.1 Actores identificados
-
-| Actor | Descripción |
-|---|---|
-| Cliente | Registra pedidos y proporciona calificaciones. |
-| Encargado de la florería | Consulta y supervisa los pedidos y entregas. |
-| Repartidor | Recibe asignaciones y reporta las entregas realizadas. |
-| Formulario digital | Proporciona los pedidos al sistema. |
-| Servicio de correo | Envía confirmaciones y solicitudes de calificación. |
-
-### 2.2 Casos de uso
-
-- Registrar pedido.
-- Validar pedido.
-- Identificar zona.
-- Asignar repartidor.
-- Controlar capacidad diaria.
-- Determinar hora de entrega.
-- Enviar confirmación.
-- Registrar entrega.
-- Solicitar calificación.
-- Consultar pedidos y entregas.
-
-### 2.3 Representación Mermaid
+El diagrama representa los actores que interactúan con FloraFlow y las funciones que realiza el sistema para atender los requisitos.
 
 ```mermaid
 flowchart LR
-    Cliente([Cliente])
-    Encargado([Encargado])
-    Repartidor([Repartidor])
-    Forms([Formulario digital])
-    Correo([Servicio de correo])
+    Cliente([Actor: Cliente])
+    Formulario([Sistema externo: Formulario digital])
+    Repartidor([Actor: Repartidor])
+    Correo([Sistema externo: Servicio de correo])
+    Disparador([Sistema externo: Disparador del flujo])
 
     subgraph FloraFlow["Sistema FloraFlow"]
-        UC1([Registrar pedido])
-        UC2([Validar pedido])
-        UC3([Identificar zona])
-        UC4([Asignar repartidor])
-        UC5([Controlar capacidad diaria])
-        UC6([Determinar hora])
-        UC7([Enviar confirmación])
-        UC8([Registrar entrega])
-        UC9([Solicitar calificación])
-        UC10([Consultar pedidos])
+        UC0([UC0: Ejecutar proceso automatizado])
+        UC1([UC1: Registrar pedido])
+        UC2([UC2: Validar información del pedido])
+        UC3([UC3: Identificar zona y buscar repartidor])
+        UC4([UC4: Asignar pedido y controlar capacidad diaria])
+        UC5([UC5: Determinar horario y confirmar pedido])
+        UC6([UC6: Registrar entrega])
+        UC7([UC7: Solicitar y registrar calificación])
+        UC8([UC8: Dejar pedido pendiente de asignación])
     end
 
-    Cliente --> UC1
-    Forms --> UC1
-    UC1 --> UC2
-    UC2 --> UC3
-    UC3 --> UC4
-    UC4 --> UC5
-    UC5 --> UC6
-    UC6 --> UC7
-    UC7 --> Correo
-    Repartidor --> UC8
-    UC8 --> UC9
-    UC9 --> Correo
-    Cliente --> UC9
-    Encargado --> UC10
-    Repartidor --> UC4
-    Encargado --> UC4
+    Cliente --- UC1
+    Cliente --- UC5
+    Cliente --- UC7
+
+    Formulario --- UC1
+    Disparador --- UC0
+
+    Repartidor --- UC6
+    Correo --- UC5
+    Correo --- UC7
+
+    UC0 --- UC1
+    UC0 --- UC2
+    UC0 --- UC3
+    UC0 --- UC4
+    UC0 --- UC5
+    UC0 --- UC6
+    UC0 --- UC7
+
+    UC2 --- UC3
+    UC3 --- UC4
+    UC4 --- UC5
+    UC4 --- UC8
+    UC6 --- UC7
 ```
+
+**Descripción de los actores:**
+
+- **Cliente:** proporciona los datos del pedido, recibe la confirmación del horario y puede proporcionar una calificación.
+- **Formulario digital:** sistema externo que entrega los datos del pedido a FloraFlow.
+- **Repartidor:** realiza la entrega y comunica que el pedido fue entregado.
+- **Servicio de correo:** permite enviar confirmaciones y solicitudes de calificación.
+- **Disparador del flujo:** activa el proceso automatizado.
+
+**Descripción de los casos de uso:**
+
+| Caso de uso | Función |
+|---|---|
+| UC0 | Ejecutar el proceso automatizado. |
+| UC1 | Registrar los pedidos recibidos. |
+| UC2 | Comprobar que los datos estén completos. |
+| UC3 | Identificar la zona y buscar repartidores correspondientes. |
+| UC4 | Asignar pedidos respetando la capacidad diaria. |
+| UC5 | Determinar el horario y enviar la confirmación. |
+| UC6 | Registrar que un pedido fue entregado. |
+| UC7 | Solicitar y registrar la calificación del cliente. |
+| UC8 | Mantener pendiente un pedido cuando no exista un repartidor disponible. |
 
 ## 3. Diagrama de clases
 
-### 3.1 Clases identificadas
-
-**Pedido:** almacena los datos del cliente, la zona, la fecha y el estado de la entrega.
-
-**Repartidor:** almacena la información del repartidor, su zona y capacidad diaria.
-
-**AsignadorPedidos:** contiene la lógica para buscar repartidores, verificar disponibilidad y realizar asignaciones.
-
-**Notificacion:** gestiona los mensajes enviados a los clientes.
-
-**Calificacion:** almacena las evaluaciones proporcionadas por los clientes.
-
-### 3.2 Representación Mermaid
+El siguiente diagrama presenta las clases principales, sus atributos, métodos y relaciones.
 
 ```mermaid
 classDiagram
@@ -100,8 +100,10 @@ classDiagram
         +String horaEntrega
         +String estado
         +registrar()
-        +validar()
+        +validarDatos()
+        +asignarRepartidor()
         +actualizarEstado()
+        +marcarEntregado()
     }
 
     class Repartidor {
@@ -109,16 +111,17 @@ classDiagram
         +String nombre
         +String zona
         +int capacidadDiaria
-        +int entregasAsignadas
-        +estaDisponible()
-        +puedeRecibirPedido()
+        +contarEntregas(fecha)
+        +tieneCapacidad(fecha)
+        +recibirPedido(pedido)
     }
 
     class AsignadorPedidos {
-        +asignarPedido()
-        +buscarPorZona()
-        +verificarCapacidad()
-        +determinarHora()
+        +identificarZona(pedido)
+        +buscarPorZona(zona)
+        +verificarCapacidad(repartidor, fecha)
+        +asignarPedido(pedido)
+        +determinarHora(pedido)
     }
 
     class Notificacion {
@@ -136,81 +139,102 @@ classDiagram
         +String idPedido
         +int puntuacion
         +String comentario
-        +Date fecha
+        +Date fechaRegistro
         +registrarCalificacion()
     }
 
-    Pedido "*" --> "0..1" Repartidor : asignado a
-    AsignadorPedidos ..> Pedido : procesa
-    AsignadorPedidos ..> Repartidor : consulta
+    Repartidor "0..1" <-- "0..*" Pedido : asignado a
     Pedido "1" --> "0..*" Notificacion : genera
     Pedido "1" --> "0..1" Calificacion : recibe
+    AsignadorPedidos ..> Pedido : procesa
+    AsignadorPedidos ..> Repartidor : consulta y asigna
 ```
+
+**Descripción de las clases:**
+
+### Pedido
+
+Almacena la información de cada pedido, incluyendo los datos del cliente, la dirección, la zona, la fecha y el horario de entrega, además de su estado.
+
+Sus métodos permiten registrar, validar, asignar y actualizar los pedidos.
+
+### Repartidor
+
+Contiene los datos de cada repartidor, su zona de trabajo y su capacidad diaria.
+
+El método `tieneCapacidad(fecha)` comprueba si puede recibir otro pedido en la fecha correspondiente.
+
+### AsignadorPedidos
+
+Coordina la asignación automática de pedidos.
+
+Busca repartidores de la zona correspondiente, verifica su capacidad y determina el horario de entrega.
+
+### Notificacion
+
+Administra los mensajes enviados a los clientes, incluyendo las confirmaciones y las solicitudes de calificación.
+
+### Calificacion
+
+Almacena la calificación proporcionada por el cliente después de completarse la entrega.
 
 ## 4. Tabla de trazabilidad
 
-| Requisito | Caso de uso | Clase | Paso del flujo |
+La siguiente tabla relaciona cada requisito de la Misión 3 con los casos de uso, las clases y los pasos del proceso que permiten cumplirlo.
+
+| Requisito | Caso de uso | Clases relacionadas | Paso del proceso |
 |---|---|---|---|
-| RF1 | Registrar pedido | Pedido | 1. Recibir pedido |
-| RF2 | Validar pedido | Pedido | 2. Validar información |
-| RF3 | Identificar zona | Pedido, AsignadorPedidos | 3. Identificar zona |
-| RF4 | Asignar repartidor y controlar capacidad | Repartidor, AsignadorPedidos | 4. Buscar repartidor y verificar capacidad |
-| RF5 | Determinar hora y confirmar | Pedido, Notificacion | 5. Asignar hora y enviar confirmación |
-| RF6 | Registrar entrega y solicitar calificación | Pedido, Calificacion, Notificacion | 6. Registrar entrega y solicitar evaluación |
-| RNF1 | Ejecutar proceso en la nube | AsignadorPedidos | Todos los pasos |
-| RNF2 | Ejecutar operaciones automáticamente | AsignadorPedidos, Pedido | Todos los pasos |
-| RNF3 | Gestionar datos incorrectos | Pedido, AsignadorPedidos | 2. Validar y gestionar errores |
+| RF1 | UC1 | Pedido | P1: Registrar pedido. |
+| RF2 | UC2 | Pedido | P2: Validar información. |
+| RF3 | UC3 | Pedido, AsignadorPedidos, Repartidor | P3: Identificar zona y buscar repartidores. |
+| RF4 | UC4, UC8 | Pedido, Repartidor, AsignadorPedidos | P4: Verificar capacidad y asignar o dejar pendiente. |
+| RF5 | UC5 | Pedido, AsignadorPedidos, Notificacion | P5: Determinar horario y enviar confirmación. |
+| RF6 | UC6, UC7 | Pedido, Notificacion, Calificacion | P6: Registrar entrega y solicitar calificación. |
+| RNF1 | UC0 | AsignadorPedidos | P0-P6: Ejecutar el proceso mediante servicios en la nube. |
+| RNF2 | UC0 | AsignadorPedidos, Pedido, Notificacion | P0-P6: Completar las operaciones sin intervención manual entre pasos. |
+| RNF3 | UC2, UC0 | Pedido, AsignadorPedidos | P2: Identificar pedidos incorrectos y continuar con los demás. |
 
-## 5. Relación de clases y requisitos
+## 5. Secuencia general del proceso
 
-| Clase | Requisitos relacionados |
-|---|---|
-| Pedido | RF1, RF2, RF3, RF5, RF6, RNF3 |
-| Repartidor | RF3, RF4 |
-| AsignadorPedidos | RF3, RF4, RNF1, RNF2, RNF3 |
-| Notificacion | RF5, RF6 |
-| Calificacion | RF6 |
+Los pasos siguientes muestran cómo se relacionan los requisitos con el funcionamiento de FloraFlow.
 
-Todas las clases propuestas tienen relación con al menos un requisito del sistema.
+1. **P0. Activación:** el disparador inicia el flujo automatizado.
+2. **P1. Registro:** el sistema recibe y registra los pedidos.
+3. **P2. Validación:** comprueba que los datos estén completos. Los pedidos incorrectos se identifican y no impiden procesar los demás.
+4. **P3. Identificación de zona:** determina la zona de entrega y busca repartidores correspondientes.
+5. **P4. Asignación:** comprueba la capacidad diaria de cada repartidor y asigna el pedido a uno disponible.
+6. **P4.1. Pendiente:** si ningún repartidor de la zona tiene capacidad, el pedido queda pendiente de asignación.
+7. **P5. Confirmación:** determina la hora de entrega y envía la confirmación al cliente.
+8. **P6. Entrega y calificación:** registra la entrega y genera la solicitud de calificación para el cliente.
 
-## 6. Restricción principal del caso 12
+## 6. Restricción principal del caso
 
-Cada repartidor tiene un máximo de entregas por día.
+FloraFlow debe comprobar la capacidad diaria antes de asignar cualquier pedido.
 
-El sistema deberá verificar la capacidad disponible antes de asignar un nuevo pedido.
+Por ejemplo, si un repartidor tiene una capacidad máxima de tres entregas y ya tiene tres pedidos asignados para la misma fecha, el sistema no puede asignarle otro pedido para ese día.
 
-Ejemplo:
+La comprobación debe considerar la fecha de entrega correspondiente. Si otro repartidor de la misma zona tiene capacidad disponible, el sistema podrá asignarle el pedido. Si ninguno tiene capacidad, deberá quedar pendiente de asignación.
 
-| Repartidor | Zona | Capacidad diaria | Asignadas |
-|---|---|---:|---:|
-| A | Norte | 3 | 3 |
-| B | Norte | 4 | 2 |
-| C | Sur | 2 | 1 |
+## 7. Decisiones de diseño
 
-Si llega un nuevo pedido de la zona Norte, el repartidor A no podrá recibirlo porque alcanzó su capacidad máxima. El sistema podrá asignarlo al repartidor B si continúa disponible.
+1. **Separación de responsabilidades:** la clase `AsignadorPedidos` se encarga de coordinar la asignación, mientras que `Pedido` y `Repartidor` almacenan y administran sus propios datos.
+2. **Control de capacidad por fecha:** la disponibilidad de cada repartidor se comprueba considerando sus pedidos asignados para la fecha de entrega solicitada.
+3. **Manejo de pedidos pendientes:** cuando no existe un repartidor disponible en la zona, el pedido conserva el estado pendiente de asignación, sin incumplir la capacidad diaria.
 
-Si ningún repartidor de la zona tiene capacidad, el pedido quedará pendiente de asignación.
+## 8. Conclusión
 
-## 7. Conclusión
+Los diagramas y la tabla de trazabilidad representan la estructura y el funcionamiento previsto de FloraFlow a partir de los requisitos definidos en la Misión 3.
 
-Los diagramas elaborados permiten representar el funcionamiento y la estructura lógica de FloraFlow.
+Cada requisito funcional está relacionado con uno o varios casos de uso, clases y pasos del proceso. Los requisitos no funcionales se reflejan en las condiciones generales de ejecución y procesamiento.
 
-El diagrama de casos de uso identifica los actores y las operaciones del sistema. El diagrama de clases establece los componentes necesarios para implementar las funcionalidades. Finalmente, la tabla de trazabilidad relaciona los requisitos con los casos de uso, las clases y los pasos del flujo.
+El diseño mantiene como condición obligatoria el respeto de la capacidad diaria de los repartidores y servirá como base para seleccionar las herramientas tecnológicas en la Misión 5.
 
-Este diseño servirá como referencia para la selección de herramientas y la posterior implementación del proceso automatizado.
+## 9. Estado de la misión
 
-## 8. Estado de la misión
-
-- Diagrama de casos de uso: elaborado.
-- Diagrama de clases: elaborado.
-- Tabla de trazabilidad: elaborada.
-- Relación entre requisitos y clases: identificada.
-- Validación mediante implementación: pendiente.
-
----
-
-**Proyecto integrador: Automatización de un proceso de negocio**
-
-**Caso 12: Florería**
-
-**Sistema: FloraFlow**
+- Diagrama de casos de uso elaborado.
+- Diagrama de clases elaborado.
+- Atributos y métodos definidos.
+- Relaciones entre clases establecidas.
+- Tabla de trazabilidad completada.
+- Restricción de capacidad diaria incorporada.
+- Validación de los diagramas: pendiente.
