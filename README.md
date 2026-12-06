@@ -51,9 +51,9 @@ El sistema contempla los siguientes procesos:
 
 ## 6. Organización del equipo
 
-**Integrante 1:** [Nombre del integrante]
+**Integrante 1:** David Israel Alonzo Contreras
 
-**Integrante 2:** [Nombre del integrante]
+**Integrante 2:** Ximena Zepeda Ruiz
 
 Ambos integrantes participarán en el análisis, desarrollo, pruebas y documentación del proyecto.
 
