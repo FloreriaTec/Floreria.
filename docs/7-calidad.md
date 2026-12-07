@@ -19,7 +19,7 @@ Después de medir, actualiza el ahorro de [2-negocio.md](2-negocio.md) con los t
 `Pruebas.gs` ejecuta los casos marcados con (auto): corre `pruebas()` y copia el resultado de la pestaña Pruebas. Los marcados (vivo) se hacen con el formulario y la hoja.
 
 | Prueba | Requisito | Datos de entrada | Esperado | Pasa |
-|---|---|---|---|---|---|
+|---|---|---|---|---|
 | 1 (vivo) | RF1 | 10 pedidos válidos enviados por el formulario | 10 filas con 10 IDs distintos |si|
 | 2 (auto) | RF2 | Correo `clientesinarroba.com` | Error "Correo no válido" |si|
 | 3 (auto) | RF2 | Zona "Luna" | Error "Zona no válida: Luna" |si|
