@@ -37,12 +37,9 @@ Cada fila es una pieza que está en el proyecto. Las versiones se verifican en t
 | Google Forms | herramienta sin código | Servicio de Google, sin versión propia (consultado en dic-2026) | Es el disparador: el cliente envía el pedido y el cliente califica la entrega | Página web propia: la práctica prohíbe HTML e interfaz |
 | Google Sheets | servicio o API | Servicio de Google, sin versión propia (consultado en dic-2026) | Guarda pedidos, repartidores, franjas y configuración; el dueño lo consulta sin instalar nada | CSV o SQLite en el repositorio: no se actualizan solos desde la nube sin hacer commits |
 | Servicio de correo de Apps Script (`MailApp`) | servicio o API | Servicio de Google, sin versión propia | Envía confirmaciones, avisos, solicitudes de calificación y el reporte | Telegram: el cliente de una florería no tiene por qué tener un bot; el correo ya lo usan todos |
-| clasp | servicio o API | *Completar con `clasp --version`* (se instala con Node.js: *completar con `node --version`*) | Cliente de línea de comandos de la API de Apps Script: baja y sube el código para guardarlo en GitHub | Copiar y pegar el código a mano: se desactualiza el repositorio |
+| clasp | servicio o API | *Completar con `3.4.1`* (se instala con Node.js: *completar con `v26.14.0`*) | Cliente de línea de comandos de la API de Apps Script: baja y sube el código para guardarlo en GitHub | Copiar y pegar el código a mano: se desactualiza el repositorio |
 | GitHub | servicio o API | Servicio web; el repositorio es `FloreriaTec/Floreria` | Guarda el código, los documentos, el tablero y los commits | GitLab: la práctica pide GitHub |
 
-> **Antes de entregar:** corre `clasp --version` y `node --version` en tu terminal y pega los números en la fila de clasp. No los copies de internet.
->
-> Cada archivo del repositorio está en esta ficha: los `.gs` y `appsscript.json` son JavaScript en Apps Script; los `.md` son documentación.
 
 ## 3. Decisiones de diseño
 
