@@ -335,12 +335,17 @@ function reporteDiario() {
     : Object.keys(r.porRepartidor).map(n => '  ' + n + ': ' + r.porRepartidor[n]).join('\n');
   enviar(config.correo_dueno, '[' + config.nombre_floreria + '] Reporte del ' + formatearFecha(hoy),
     'Reporte del ' + formatearFecha(hoy) + '\n\n' +
-    'Entregas programadas hoy: ' + r.programadas + '\n' +
+    'Pedidos recibidos hoy: ' + r.recibidosHoy + '\n\n' +
+    'Entregas programadas para hoy: ' + r.programadas + '\n' +
     '  Entregadas: ' + r.entregadas + '\n' +
-    '  Pendientes: ' + r.pendientes + '\n\n' +
-    'Entregas por repartidor:\n' + porRepartidor + '\n\n' +
-    'Pedidos recibidos hoy sin cupo: ' + r.sinCupo + '\n' +
-    'Pedidos recibidos hoy con error: ' + r.errores + '\n\n' +
-    'Calificación promedio de las entregas de hoy: ' +
+    '  Pendientes: ' + r.pendientes + '\n' +
+    'Entregas en próximos días: ' + r.proximas + '\n\n' +
+    'Entregas por repartidor (hoy y próximos días):\n' + porRepartidor + '\n\n' +
+    'Todos los pedidos de la hoja:\n' +
+    '  Asignados: ' + r.totalAsignados + '\n' +
+    '  Entregados: ' + r.totalEntregados + '\n' +
+    '  Sin cupo: ' + r.totalSinCupo + '\n' +
+    '  Con error: ' + r.totalErrores + '\n\n' +
+    'Calificación promedio: ' +
     (r.promedio === null ? 'sin calificaciones todavía' : r.promedio + ' de 5 (' + r.calificaciones + ' respuestas)'));
 }

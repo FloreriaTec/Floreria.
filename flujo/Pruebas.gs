@@ -81,16 +81,19 @@ function ejecutarCasos() {
   caso('RF2', 'Pedido vacío acumula todos sus errores (5 o más)', true,
     validarPedido({}, zonas, franjas, hoy, true).length >= 5);
 
-  // RF8: cifras del reporte
+  // RF8: cifras del reporte (día de referencia: 2030-01-15)
   const resumen = resumenDelDia([
     { estado: 'Entregado', fecha: '2030-01-15', recibido: '2030-01-10', repartidor: 'Ana', calificacion: 5 },
     { estado: 'Asignado', fecha: '2030-01-15', recibido: '2030-01-10', repartidor: 'Ana', calificacion: NaN },
     { estado: 'Entregado', fecha: '2030-01-15', recibido: '2030-01-15', repartidor: 'Carla', calificacion: 4 },
     { estado: 'Sin cupo', fecha: '2030-01-15', recibido: '2030-01-15', repartidor: '', calificacion: NaN },
-    { estado: 'Error', fecha: '2030-01-15', recibido: '2030-01-15', repartidor: '', calificacion: NaN }
+    { estado: 'Error', fecha: '2030-01-15', recibido: '2030-01-15', repartidor: '', calificacion: NaN },
+    { estado: 'Asignado', fecha: '2030-01-16', recibido: '2030-01-15', repartidor: 'Beto', calificacion: NaN }
   ], '2030-01-15');
-  caso('RF8', 'Reporte: programadas, entregadas, sin cupo, errores y promedio', '3,2,1,1,4.5',
-    [resumen.programadas, resumen.entregadas, resumen.sinCupo, resumen.errores, resumen.promedio].join(','));
+  caso('RF8', 'Reporte: recibidos hoy, programadas, entregadas, próximas, sin cupo, errores y promedio',
+    '4,3,2,1,1,1,4.5',
+    [resumen.recibidosHoy, resumen.programadas, resumen.entregadas, resumen.proximas,
+      resumen.totalSinCupo, resumen.totalErrores, resumen.promedio].join(','));
 
   return resultados;
 }

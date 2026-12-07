@@ -165,22 +165,31 @@ function asignar(pedido, repartidores, ocupados, franjas) {
  * con fecha y recibido en formato "2026-12-08".
  */
 function resumenDelDia(pedidos, clave) {
-  const r = { programadas: 0, entregadas: 0, pendientes: 0, sinCupo: 0, errores: 0, porRepartidor: {}, calificaciones: 0, promedio: null };
+  const r = {
+    recibidosHoy: 0,
+    programadas: 0, entregadas: 0, pendientes: 0, proximas: 0, porRepartidor: {},
+    totalAsignados: 0, totalEntregados: 0, totalSinCupo: 0, totalErrores: 0,
+    calificaciones: 0, promedio: null
+  };
   let suma = 0;
   pedidos.forEach(p => {
     const vigente = p.estado === ESTADOS.ASIGNADO || p.estado === ESTADOS.ENTREGADO;
-    if (p.fecha === clave && vigente) {
+    if (p.recibido === clave) r.recibidosHoy++;
+    if (p.estado === ESTADOS.ASIGNADO) r.totalAsignados++;
+    if (p.estado === ESTADOS.ENTREGADO) r.totalEntregados++;
+    if (p.estado === ESTADOS.SIN_CUPO) r.totalSinCupo++;
+    if (p.estado === ESTADOS.ERROR) r.totalErrores++;
+    if (vigente && p.fecha === clave) {
       r.programadas++;
-      r.porRepartidor[p.repartidor] = (r.porRepartidor[p.repartidor] || 0) + 1;
       if (p.estado === ESTADOS.ENTREGADO) r.entregadas++;
-      if (typeof p.calificacion === 'number' && !isNaN(p.calificacion)) {
-        suma += p.calificacion;
-        r.calificaciones++;
-      }
     }
-    if (p.recibido === clave) {
-      if (p.estado === ESTADOS.SIN_CUPO) r.sinCupo++;
-      if (p.estado === ESTADOS.ERROR) r.errores++;
+    if (vigente && p.fecha > clave) r.proximas++;
+    if (vigente && p.fecha >= clave) {
+      r.porRepartidor[p.repartidor] = (r.porRepartidor[p.repartidor] || 0) + 1;
+    }
+    if (typeof p.calificacion === 'number' && !isNaN(p.calificacion)) {
+      suma += p.calificacion;
+      r.calificaciones++;
     }
   });
   r.pendientes = r.programadas - r.entregadas;
