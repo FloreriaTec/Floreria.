@@ -1,16 +1,14 @@
 # Misión 7. Calidad
 
-> **Este documento lo llenas tú con mediciones reales.** Las tablas están listas, pero los tiempos, los resultados obtenidos y la revisión de código deben salir de tu cronómetro, de tus pruebas en vivo y de quien revise tu código. Lo que quede en blanco se llena; nada de esto se inventa.
-
 ## 1. Indicadores antes y después
 
 Cómo medir: toma 5 pedidos de prueba. Una persona hace el proceso a mano (registrar, buscar repartidor con cupo, elegir hora, escribir al cliente) mientras otra cronometra. Después se envían los mismos 5 pedidos al flujo y se mide con cronómetro desde el envío hasta que el correo de confirmación llega.
 
 | Indicador | Antes (a mano) | Después (automatizado) | Cómo se midió |
 |---|---|---|---|
-| Tiempo por operación (min por pedido) | | | Cronómetro del celular, promedio de 5 pedidos; automatizado: del envío del formulario a la llegada del correo |
-| Errores (pedidos mal asignados o sin confirmar, de 5 con 2 errores de datos y 1 pedido fuera de cupo) | | | Se cuentan los pedidos que quedaron mal: asignados a repartidor equivocado, que rebasan el máximo o sin aviso |
-| Propio del caso: entregas que rebasan el máximo de un repartidor en un día | | | Se agrupan los pedidos asignados por repartidor y fecha y se compara con el máximo de la hoja Repartidores |
+| Tiempo por operación (min por pedido) |6 minutos|20 segundos| Cronómetro del celular, promedio de 5 pedidos; automatizado: del envío del formulario a la llegada del correo |
+| Errores (pedidos mal asignados o sin confirmar, de 5 con 2 errores de datos y 1 pedido fuera de cupo) |1|0| Se cuentan los pedidos que quedaron mal: asignados a repartidor equivocado, que rebasan el máximo o sin aviso |
+| Propio del caso: entregas que rebasan el máximo de un repartidor en un día |1 en 5 pedidos|0| Se agrupan los pedidos asignados por repartidor y fecha y se compara con el máximo de la hoja Repartidores |
 
 Después de medir, actualiza el ahorro de [2-negocio.md](2-negocio.md) con los tiempos reales.
 
@@ -49,14 +47,9 @@ Cada integrante revisa lo que hizo el otro; si trabajas solo, intercambia la rev
 
 | Revisión | Sí / No | Dónde (archivo y línea) | Commit de la corrección |
 |---|---|---|---|
-| Hay lógica repetida en dos o más lugares | | | |
-| Hay archivos o código que no se usan | | | |
-| Las versiones del archivo coinciden con la ficha del stack | | | |
-| Hay páginas web, HTML o archivos de interfaz que el proyecto no pide | | | |
-| Hay contraseñas o datos fijos escritos dentro del código | | | |
+| Hay lógica repetida en dos o más lugares |si|Principal.gs líneas 94 y 326: la misma expresión claveFecha(parsearFecha(f[COL.FECHA - 1]) || new Date(0)). La validación de correo no se repite: solo está en Logica.gs línea 59 (correoValido)|Sin corrección: son dos líneas iguales de bajo riesgo; se puede mover a una función claveDeCelda|
+| Hay archivos o código que no se usan |si|Principal.gs, constantes COL.TELEFONO y COL.COMENTARIO: describen columnas de la hoja pero ninguna función las usa. Todas las funciones se llaman al menos una vez|Sin corrección: documentan el orden de las columnas|
+| Las versiones del archivo coinciden con la ficha del stack |No hay diferencia|flujo/appsscript.json: runtimeVersion V8, igual que la ficha de 5-herramientas.md. La versión de clasp y Node se anotó a mano en la ficha|No hay que corregir|
+| Hay páginas web, HTML o archivos de interfaz que el proyecto no pide |No|No hay|No hay que corregir |
+| Hay contraseñas o datos fijos escritos dentro del código |No|datos fijos no hay|No hay que corregir |
 
-**Puntos que conviene que el revisor mire con atención**
-
-- Los textos de los correos están escritos en `Principal.gs`: son mensajes, no datos de negocio, pero el revisor puede opinar si deberían estar en la hoja.
-- Los datos de ejemplo de `Instalacion.gs` (repartidores y franjas) se usan solo en la instalación para llenar la hoja; los datos reales se cambian en la hoja.
-- La comprobación de correo válido está en `correoValido` y se usa desde dos funciones, no se repite.
