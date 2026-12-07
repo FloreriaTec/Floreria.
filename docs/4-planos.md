@@ -1,240 +1,167 @@
-# Misión 4. Planos del sistema – FloraFlow
+# Misión 4. Los planos
 
-## 1. Introducción
+## Casos de uso
 
-Esta misión presenta los planos de análisis y diseño del sistema FloraFlow, tomando como base los requisitos funcionales y no funcionales establecidos en la Misión 3.
-
-Se incluyen:
-
-- Diagrama de casos de uso.
-- Diagrama de clases.
-- Tabla de trazabilidad entre requisitos, casos de uso, clases y pasos del proceso.
-
-El diseño conserva la restricción principal del caso 12: cada repartidor tiene un máximo de entregas por día.
-
-## 2. Diagrama de casos de uso
-
-El diagrama representa los actores que interactúan con FloraFlow y las funciones que realiza el sistema para atender los requisitos.
+Actores: **Cliente** y **Repartidor** (personas), **Dueño de la florería** (responsable que recibe avisos y reporte) y **Google (Forms y correo)**, el sistema externo que entrega los formularios y envía los correos.
 
 ```mermaid
 flowchart LR
-    Cliente([Actor: Cliente])
-    Formulario([Sistema externo: Formulario digital])
-    Repartidor([Actor: Repartidor])
-    Correo([Sistema externo: Servicio de correo])
-    Disparador([Sistema externo: Disparador del flujo])
+    Cliente([Cliente])
+    Repartidor([Repartidor])
+    Dueno([Dueño de la florería])
+    Google([Google: Forms y correo])
 
-    subgraph FloraFlow["Sistema FloraFlow"]
-        UC0([UC0: Ejecutar proceso automatizado])
-        UC1([UC1: Registrar pedido])
-        UC2([UC2: Validar información del pedido])
-        UC3([UC3: Identificar zona y buscar repartidor])
-        UC4([UC4: Asignar pedido y controlar capacidad diaria])
-        UC5([UC5: Determinar horario y confirmar pedido])
-        UC6([UC6: Registrar entrega])
-        UC7([UC7: Solicitar y registrar calificación])
-        UC8([UC8: Dejar pedido pendiente de asignación])
+    subgraph Sistema["Sistema de entregas de la florería"]
+        UC1(["UC1 Registrar pedido"])
+        UC2(["UC2 Validar pedido"])
+        UC3(["UC3 Asignar repartidor y hora"])
+        UC4(["UC4 Confirmar al cliente"])
+        UC5(["UC5 Avisar excepción"])
+        UC6(["UC6 Marcar entrega"])
+        UC7(["UC7 Solicitar calificación"])
+        UC8(["UC8 Registrar calificación"])
+        UC9(["UC9 Generar reporte diario"])
     end
 
-    Cliente --- UC1
-    Cliente --- UC5
-    Cliente --- UC7
-
-    Formulario --- UC1
-    Disparador --- UC0
-
-    Repartidor --- UC6
-    Correo --- UC5
-    Correo --- UC7
-
-    UC0 --- UC1
-    UC0 --- UC2
-    UC0 --- UC3
-    UC0 --- UC4
-    UC0 --- UC5
-    UC0 --- UC6
-    UC0 --- UC7
-
-    UC2 --- UC3
-    UC3 --- UC4
-    UC4 --- UC5
-    UC4 --- UC8
-    UC6 --- UC7
+    Cliente --> UC1
+    Cliente --> UC8
+    Repartidor --> UC6
+    UC1 -.->|incluye| UC2
+    UC2 -.->|incluye| UC3
+    UC3 -.->|incluye| UC4
+    UC2 -.->|extiende: hay error| UC5
+    UC3 -.->|extiende: sin cupo| UC5
+    UC6 -.->|incluye| UC7
+    UC4 --> Cliente
+    UC4 --> Repartidor
+    UC5 --> Dueno
+    UC7 --> Cliente
+    UC9 --> Dueno
+    Google --- UC1
+    Google --- UC4
+    Google --- UC7
+    Google --- UC8
 ```
 
-**Descripción de los actores:**
-
-- **Cliente:** proporciona los datos del pedido, recibe la confirmación del horario y puede proporcionar una calificación.
-- **Formulario digital:** sistema externo que entrega los datos del pedido a FloraFlow.
-- **Repartidor:** realiza la entrega y comunica que el pedido fue entregado.
-- **Servicio de correo:** permite enviar confirmaciones y solicitudes de calificación.
-- **Disparador del flujo:** activa el proceso automatizado.
-
-**Descripción de los casos de uso:**
-
-| Caso de uso | Función |
+| Caso de uso | Qué hace el sistema |
 |---|---|
-| UC0 | Ejecutar el proceso automatizado. |
-| UC1 | Registrar los pedidos recibidos. |
-| UC2 | Comprobar que los datos estén completos. |
-| UC3 | Identificar la zona y buscar repartidores correspondientes. |
-| UC4 | Asignar pedidos respetando la capacidad diaria. |
-| UC5 | Determinar el horario y enviar la confirmación. |
-| UC6 | Registrar que un pedido fue entregado. |
-| UC7 | Solicitar y registrar la calificación del cliente. |
-| UC8 | Mantener pendiente un pedido cuando no exista un repartidor disponible. |
+| UC1 Registrar pedido | Toma el pedido del formulario (o la fila nueva de la hoja) y le pone un ID único |
+| UC2 Validar pedido | Revisa correo, zona, fecha, franja y datos obligatorios |
+| UC3 Asignar repartidor y hora | Elige repartidor de la zona con lugar ese día y una hora libre |
+| UC4 Confirmar al cliente | Correo al cliente con fecha, hora y repartidor; aviso al repartidor |
+| UC5 Avisar excepción | Marca Error o Sin cupo y avisa al dueño (y al cliente si hay correo) |
+| UC6 Marcar entrega | El repartidor cambia el Estado a Entregado |
+| UC7 Solicitar calificación | Correo al cliente con la liga que ya trae el ID del pedido |
+| UC8 Registrar calificación | Guarda la nota y el comentario en la fila del pedido |
+| UC9 Generar reporte diario | Cuenta entregas, incidencias y promedio, y lo manda al dueño |
 
-## 3. Diagrama de clases
-
-El siguiente diagrama presenta las clases principales, sus atributos, métodos y relaciones.
+## Diagrama de clases
 
 ```mermaid
 classDiagram
     class Pedido {
-        +String idPedido
-        +String nombreCliente
-        +String correoCliente
+        +String id
+        +String cliente
+        +String correo
+        +String arreglo
         +String direccion
         +String zona
         +Date fechaEntrega
-        +String horaEntrega
+        +String franja
         +String estado
-        +registrar()
-        +validarDatos()
-        +asignarRepartidor()
-        +actualizarEstado()
-        +marcarEntregado()
+        +String detalle
+        +validar() String[]
     }
-
     class Repartidor {
-        +String idRepartidor
         +String nombre
+        +String correo
         +String zona
-        +int capacidadDiaria
-        +contarEntregas(fecha)
-        +tieneCapacidad(fecha)
-        +recibirPedido(pedido)
+        +int maxEntregasDia
+        +boolean activo
+        +entregasEn(fecha) int
+        +tieneCupo(fecha) boolean
     }
-
-    class AsignadorPedidos {
-        +identificarZona(pedido)
-        +buscarPorZona(zona)
-        +verificarCapacidad(repartidor, fecha)
-        +asignarPedido(pedido)
-        +determinarHora(pedido)
+    class Franja {
+        +String nombre
+        +String[] horarios
+        +primeraHoraLibre(repartidor, fecha) String
     }
-
-    class Notificacion {
-        +String idNotificacion
-        +String destinatario
-        +String tipo
-        +String mensaje
-        +Date fechaEnvio
-        +enviarConfirmacion()
-        +solicitarCalificacion()
+    class Asignador {
+        +asignar(pedido) Asignacion
     }
-
+    class Asignacion {
+        +boolean ok
+        +Repartidor repartidor
+        +String hora
+        +String motivo
+    }
+    class Notificador {
+        +enviarConfirmacion(pedido, asignacion)
+        +enviarAvisoRepartidor(pedido, asignacion)
+        +avisarExcepcion(pedido)
+        +solicitarCalificacion(pedido)
+    }
     class Calificacion {
-        +String idCalificacion
         +String idPedido
-        +int puntuacion
+        +int puntos
         +String comentario
-        +Date fechaRegistro
-        +registrarCalificacion()
+        +registrar()
+    }
+    class ReporteDiario {
+        +Date dia
+        +int programadas
+        +int entregadas
+        +int sinCupo
+        +int errores
+        +float promedio
+        +resumir(pedidos) ReporteDiario
+        +enviar()
+    }
+    class Configuracion {
+        +String correoDueno
+        +boolean rechazarFechasPasadas
     }
 
-    Repartidor "0..1" <-- "0..*" Pedido : asignado a
-    Pedido "1" --> "0..*" Notificacion : genera
-    Pedido "1" --> "0..1" Calificacion : recibe
-    AsignadorPedidos ..> Pedido : procesa
-    AsignadorPedidos ..> Repartidor : consulta y asigna
+    Asignador ..> Pedido : usa
+    Asignador ..> Repartidor : elige
+    Asignador ..> Franja : busca hora
+    Asignador --> Asignacion : produce
+    Notificador ..> Pedido : avisa de
+    Calificacion "0..1" --> "1" Pedido : evalúa
+    ReporteDiario ..> Pedido : resume
+    Notificador ..> Configuracion : lee
+    ReporteDiario ..> Configuracion : lee
 ```
 
-**Descripción de las clases:**
+**Dónde está cada clase en el código** (el flujo está hecho con funciones, no con clases de JavaScript; cada clase del plano corresponde a un grupo de funciones):
 
-### Pedido
+| Clase | Funciones |
+|---|---|
+| Pedido | `validarPedido`, `procesarFila` (Logica.gs, Principal.gs) |
+| Repartidor | `leerRepartidores`, `contarEntregas` |
+| Franja | `leerFranjas`, `primeraHoraLibre`, `ordenFranjas` |
+| Asignador / Asignacion | `asignar` (devuelve `{ok, repartidor, hora, motivo}`) |
+| Notificador | `enviar`, `avisarDueno`, `cerrarSinAsignar`, `solicitarCalificacion` |
+| Calificacion | `alRecibirCalificacion` |
+| ReporteDiario | `resumenDelDia`, `reporteDiario` |
+| Configuracion | `leerConfig` (pestaña Config de la hoja) |
 
-Almacena la información de cada pedido, incluyendo los datos del cliente, la dirección, la zona, la fecha y el horario de entrega, además de su estado.
+## Tabla de trazabilidad
 
-Sus métodos permiten registrar, validar, asignar y actualizar los pedidos.
+Los pasos del flujo son los de [6-flujo.md](6-flujo.md).
 
-### Repartidor
-
-Contiene los datos de cada repartidor, su zona de trabajo y su capacidad diaria.
-
-El método `tieneCapacidad(fecha)` comprueba si puede recibir otro pedido en la fecha correspondiente.
-
-### AsignadorPedidos
-
-Coordina la asignación automática de pedidos.
-
-Busca repartidores de la zona correspondiente, verifica su capacidad y determina el horario de entrega.
-
-### Notificacion
-
-Administra los mensajes enviados a los clientes, incluyendo las confirmaciones y las solicitudes de calificación.
-
-### Calificacion
-
-Almacena la calificación proporcionada por el cliente después de completarse la entrega.
-
-## 4. Tabla de trazabilidad
-
-La siguiente tabla relaciona cada requisito de la Misión 3 con los casos de uso, las clases y los pasos del proceso que permiten cumplirlo.
-
-| Requisito | Caso de uso | Clases relacionadas | Paso del proceso |
+| Requisito | Caso de uso | Clase | Paso del flujo |
 |---|---|---|---|
-| RF1 | UC1 | Pedido | P1: Registrar pedido. |
-| RF2 | UC2 | Pedido | P2: Validar información. |
-| RF3 | UC3 | Pedido, AsignadorPedidos, Repartidor | P3: Identificar zona y buscar repartidores. |
-| RF4 | UC4, UC8 | Pedido, Repartidor, AsignadorPedidos | P4: Verificar capacidad y asignar o dejar pendiente. |
-| RF5 | UC5 | Pedido, AsignadorPedidos, Notificacion | P5: Determinar horario y enviar confirmación. |
-| RF6 | UC6, UC7 | Pedido, Notificacion, Calificacion | P6: Registrar entrega y solicitar calificación. |
-| RNF1 | UC0 | AsignadorPedidos | P0-P6: Ejecutar el proceso mediante servicios en la nube. |
-| RNF2 | UC0 | AsignadorPedidos, Pedido, Notificacion | P0-P6: Completar las operaciones sin intervención manual entre pasos. |
-| RNF3 | UC2, UC0 | Pedido, AsignadorPedidos | P2: Identificar pedidos incorrectos y continuar con los demás. |
+| RF1 | UC1 Registrar pedido | Pedido | 1. Llega el pedido · 2. Registrar con ID |
+| RF2 | UC2 Validar pedido, UC5 Avisar excepción | Pedido, Notificador, Configuracion | 3. Validar · 6. Avisar excepción |
+| RF3 | UC3 Asignar repartidor y hora | Asignador, Repartidor | 4. Asignar repartidor y hora |
+| RF4 | UC3 Asignar repartidor y hora, UC5 Avisar excepción | Asignador, Repartidor, Asignacion, Notificador | 4. Asignar repartidor y hora · 6. Avisar excepción |
+| RF5 | UC3, UC4 Confirmar al cliente | Asignador, Franja, Asignacion, Notificador | 4. Asignar repartidor y hora · 5. Confirmar |
+| RF6 | UC6 Marcar entrega, UC7 Solicitar calificación | Notificador, Pedido | 7. Marcar Entregado · 8. Solicitar calificación |
+| RF7 | UC8 Registrar calificación | Calificacion | 9. Registrar calificación |
+| RF8 | UC9 Generar reporte diario | ReporteDiario, Configuracion | 10. Reporte diario |
+| RNF1 | Todos (corren en Google, no en una computadora del equipo) | Todas | Todos |
+| RNF2 | UC1 a UC4 | Asignador, Notificador | 1 a 5 (formulario instantáneo y respaldo cada 5 min) |
+| RNF3 | UC3 | Repartidor, Franja, Configuracion | 4 (los datos se leen de la hoja en cada pedido) |
 
-## 5. Secuencia general del proceso
-
-Los pasos siguientes muestran cómo se relacionan los requisitos con el funcionamiento de FloraFlow.
-
-1. **P0. Activación:** el disparador inicia el flujo automatizado.
-2. **P1. Registro:** el sistema recibe y registra los pedidos.
-3. **P2. Validación:** comprueba que los datos estén completos. Los pedidos incorrectos se identifican y no impiden procesar los demás.
-4. **P3. Identificación de zona:** determina la zona de entrega y busca repartidores correspondientes.
-5. **P4. Asignación:** comprueba la capacidad diaria de cada repartidor y asigna el pedido a uno disponible.
-6. **P4.1. Pendiente:** si ningún repartidor de la zona tiene capacidad, el pedido queda pendiente de asignación.
-7. **P5. Confirmación:** determina la hora de entrega y envía la confirmación al cliente.
-8. **P6. Entrega y calificación:** registra la entrega y genera la solicitud de calificación para el cliente.
-
-## 6. Restricción principal del caso
-
-FloraFlow debe comprobar la capacidad diaria antes de asignar cualquier pedido.
-
-Por ejemplo, si un repartidor tiene una capacidad máxima de tres entregas y ya tiene tres pedidos asignados para la misma fecha, el sistema no puede asignarle otro pedido para ese día.
-
-La comprobación debe considerar la fecha de entrega correspondiente. Si otro repartidor de la misma zona tiene capacidad disponible, el sistema podrá asignarle el pedido. Si ninguno tiene capacidad, deberá quedar pendiente de asignación.
-
-## 7. Decisiones de diseño
-
-1. **Separación de responsabilidades:** la clase `AsignadorPedidos` se encarga de coordinar la asignación, mientras que `Pedido` y `Repartidor` almacenan y administran sus propios datos.
-2. **Control de capacidad por fecha:** la disponibilidad de cada repartidor se comprueba considerando sus pedidos asignados para la fecha de entrega solicitada.
-3. **Manejo de pedidos pendientes:** cuando no existe un repartidor disponible en la zona, el pedido conserva el estado pendiente de asignación, sin incumplir la capacidad diaria.
-
-## 8. Conclusión
-
-Los diagramas y la tabla de trazabilidad representan la estructura y el funcionamiento previsto de FloraFlow a partir de los requisitos definidos en la Misión 3.
-
-Cada requisito funcional está relacionado con uno o varios casos de uso, clases y pasos del proceso. Los requisitos no funcionales se reflejan en las condiciones generales de ejecución y procesamiento.
-
-El diseño mantiene como condición obligatoria el respeto de la capacidad diaria de los repartidores y servirá como base para seleccionar las herramientas tecnológicas en la Misión 5.
-
-## 9. Estado de la misión
-
-- Diagrama de casos de uso elaborado.
-- Diagrama de clases elaborado.
-- Atributos y métodos definidos.
-- Relaciones entre clases establecidas.
-- Tabla de trazabilidad completada.
-- Restricción de capacidad diaria incorporada.
-- Validación de los diagramas: pendiente.
+Comprobación: ningún requisito queda sin caso de uso y ninguna clase queda sin requisito (Asignacion se usa en RF4 y RF5; Configuracion en RF2, RF8 y RNF3).
