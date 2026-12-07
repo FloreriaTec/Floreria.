@@ -61,7 +61,7 @@ Ambos integrantes participarán en el análisis, desarrollo, pruebas y documenta
 
 - `docs/`: documentación de las misiones del proyecto.
 - `flujo/`: archivos del sistema de automatización.
-- `evidencias/`: capturas, pruebas y resultados.
+- `Video de evidencias`: https://drive.google.com/file/d/1RkGktHBBjGK91bpaVjTv2VQYkQ_jlm9J/view?usp=sharing
 
 ## 8. Estado del proyecto
 
