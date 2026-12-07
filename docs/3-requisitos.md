@@ -11,7 +11,7 @@
 | RF5 | El sistema elige una hora libre del repartidor, dentro de la franja pedida (o la otra si está llena), y confirma al cliente por correo con fecha, hora y repartidor | Cada pedido Asignado tiene hora, el cliente recibe el correo con esa hora, y un repartidor nunca tiene dos entregas a la misma hora | Debe |
 | RF6 | Cuando un pedido pasa a Entregado, el sistema pide la calificación al cliente por correo con una liga que ya trae el ID del pedido | Al marcar 3 pedidos como Entregado, en máximo 5 min el cliente de cada uno recibe el correo y la hoja registra la fecha de la solicitud; no se manda dos veces | Debe |
 | RF7 | El sistema guarda la calificación (1 a 5) y el comentario en la fila del pedido correspondiente | Con 3 respuestas al formulario de calificación, cada nota aparece en la fila de su pedido; una respuesta con ID que no existe se ignora | Debe |
-| RF8 | Cada día a las 20:00 el dueño recibe un reporte con entregas programadas, entregadas, pendientes, entregas por repartidor, pedidos sin cupo o con error del día y promedio de calificación | Con un conjunto de pedidos conocido, el correo trae las cifras que se obtienen contando a mano | Debe |
+| RF8 | Cada día a las 20:00 el dueño recibe un reporte con los pedidos recibidos hoy, las entregas programadas para hoy (entregadas y pendientes), las de los próximos días, las entregas por repartidor, el total de pedidos por estado (asignados, entregados, sin cupo, con error) y el promedio de calificación | Con un conjunto de pedidos conocido, el correo trae las cifras que se obtienen contando a mano | Debe |
 
 ## No funcionales
 
