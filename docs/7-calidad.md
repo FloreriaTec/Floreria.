@@ -10,8 +10,6 @@ Cómo medir: toma 5 pedidos de prueba. Una persona hace el proceso a mano (regis
 | Errores (pedidos mal asignados o sin confirmar, de 5 con 2 errores de datos y 1 pedido fuera de cupo) |1|0| Se cuentan los pedidos que quedaron mal: asignados a repartidor equivocado, que rebasan el máximo o sin aviso |
 | Propio del caso: entregas que rebasan el máximo de un repartidor en un día |1 en 5 pedidos|0| Se agrupan los pedidos asignados por repartidor y fecha y se compara con el máximo de la hoja Repartidores |
 
-Después de medir, actualiza el ahorro de [2-negocio.md](2-negocio.md) con los tiempos reales.
-
 ## 2. Pruebas de los requisitos
 
 `Pruebas.gs` ejecuta los casos marcados con (auto): corre `pruebas()` y copia el resultado de la pestaña Pruebas. Los marcados (vivo) se hacen con el formulario y la hoja.
