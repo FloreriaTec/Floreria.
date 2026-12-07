@@ -62,7 +62,8 @@ Ambos integrantes participarán en el análisis, desarrollo, pruebas y documenta
 - `docs/`: documentación de las misiones del proyecto.
 - `flujo/`: archivos del sistema de automatización.
 - `Video de evidencias`: https://drive.google.com/file/d/1RkGktHBBjGK91bpaVjTv2VQYkQ_jlm9J/view?usp=sharing
-
+- `Link de Pedido`: https://docs.google.com/forms/d/e/1FAIpQLSfPX1RbhmORqEpS4jCVEbZVNfyMCyhEOlCPAfwH1lQHDA1vQQ/viewform
+- `Link de Hoja`: https://docs.google.com/spreadsheets/d/1dtxhwGsnrHvYRHG-eabTNRO6xT3swK_LElG3S76gzWE/edit
 ## 8. Estado del proyecto
 
 Proyecto integrador en etapa de desarrollo.
