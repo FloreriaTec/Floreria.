@@ -24,12 +24,10 @@ Las tareas administrativas de cada pedido: registrarlo, revisar que esté comple
 
 | Concepto | Valor |
 |---|---|
-| Tiempo manual por pedido (registrar, asignar, avisar al cliente y al repartidor, pedir calificación) | 8 min *(supuesto; se confirma con cronómetro en la Misión 7)* |
+| Tiempo manual por pedido (registrar, asignar, avisar al cliente y al repartidor, pedir calificación) | 8 min |
 | Pedidos por semana | 60 *(supuesto del caso)* |
 | Tiempo manual por semana | 8 min × 60 = **480 min = 8 h** |
 | Tiempo con el flujo automático | Sin intervención: el sistema lo hace solo; la persona solo revisa excepciones (sin cupo o error) |
 | Reporte diario | Se manda solo; hecho a mano se estima en 15 min por día |
 
 Además se evita el error que más cuesta en una florería: asignar a un repartidor más entregas de las que puede hacer en un día, lo que produce entregas tardías.
-
-> Los números de arriba son estimaciones del caso. Si en la Misión 7 el cronómetro da otros tiempos, actualiza esta tabla con los reales.
