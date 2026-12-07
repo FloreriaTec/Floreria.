@@ -47,7 +47,7 @@ Cada integrante revisa lo que hizo el otro; si trabajas solo, intercambia la rev
 
 | Revisión | Sí / No | Dónde (archivo y línea) | Commit de la corrección |
 |---|---|---|---|
-| Hay lógica repetida en dos o más lugares |si|Principal.gs líneas 94 y 326: la misma expresión claveFecha(parsearFecha(f[COL.FECHA - 1]) || new Date(0)). La validación de correo no se repite: solo está en Logica.gs línea 59 (correoValido)|Sin corrección: son dos líneas iguales de bajo riesgo; se puede mover a una función claveDeCelda|
+| Hay lógica repetida en dos o más lugares |si|Principal.gs líneas 94 y 326: la misma expresión claveFecha(parsearFecha(f[COL.FECHA - 1]) new Date(0)). La validación de correo no se repite: solo está en Logica.gs línea 59 (correoValido)|Sin corrección: son dos líneas iguales de bajo riesgo; se puede mover a una función claveDeCelda|Sin corrección: son dos líneas iguales de bajo riesgo; se puede mover a una función claveDeCelda|
 | Hay archivos o código que no se usan |si|Principal.gs, constantes COL.TELEFONO y COL.COMENTARIO: describen columnas de la hoja pero ninguna función las usa. Todas las funciones se llaman al menos una vez|Sin corrección: documentan el orden de las columnas|
 | Las versiones del archivo coinciden con la ficha del stack |No hay diferencia|flujo/appsscript.json: runtimeVersion V8, igual que la ficha de 5-herramientas.md. La versión de clasp y Node se anotó a mano en la ficha|No hay que corregir|
 | Hay páginas web, HTML o archivos de interfaz que el proyecto no pide |No|No hay|No hay que corregir |
