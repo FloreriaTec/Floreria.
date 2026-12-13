@@ -291,7 +291,8 @@ function procesarFila(ctx, numFila, fila) {
 
 /** Pedido con error o sin cupo: queda marcado y se avisa al dueño (y al cliente si hay correo). */
 function cerrarSinAsignar(ctx, numFila, pedido, estado, motivo) {
-  ctx.hoja.getRange(numFila, COL.ESTADO, 1, 2).setValues([[estado, motivo]]);
+  ctx.hoja.getRange(numFila, COL.REPARTIDOR, 1, 4)
+    .setValues([['', '', estado, motivo]]);
   avisarDueno(ctx, estado + ': pedido ' + pedido.id,
     'El pedido ' + pedido.id + ' de "' + pedido.cliente + '" quedó en estado ' + estado + '.\n\nMotivo: ' + motivo +
     '\n\nRevísalo en la hoja Pedidos (fila ' + numFila + ').');
