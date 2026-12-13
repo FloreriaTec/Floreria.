@@ -30,7 +30,7 @@ flowchart TD
 | 7 | La persona que reparte cambia el Estado a Entregado | (acción humana en la hoja) |
 | 8 | La revisión de 5 min detecta el Entregado y manda la liga | `solicitarCalificacion` |
 | 9 | El formulario de calificación dispara el guardado | `alRecibirCalificacion` |
-| 10 | Disparador diario a las 20:00 | `reporteDiario`, `resumenDelDia` |
+| 10 | Se ejecuta automáticamente el reporte diario dentro de la franja de 20:00 a 21:00 y se envía por correo al dueño de la florería. | `reporteDiario`, `resumenDelDia` |
 
 **Regla de oro:** los disparadores son el formulario, la hora y el cambio de estado; nadie le escribe a un bot. Los pasos 1 a 6 no requieren ninguna intervención humana. Solo el paso 7 (confirmar que la flor llegó) lo hace una persona, porque el sistema no puede saberlo solo.
 
