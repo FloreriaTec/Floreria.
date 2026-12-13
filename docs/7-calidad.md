@@ -57,7 +57,7 @@ Cada integrante revisa lo que hizo el otro; si trabajas solo, intercambia la rev
 
 | Revisión | Sí / No | Dónde (archivo y línea) | Commit de la corrección |
 |---|---|---|---|
-| Hay lógica repetida en dos o más lugares | No | `Principal.gs`: la expresión `claveFecha(parsearFecha(f[COL.FECHA - 1]) || new Date(0))` se encontraba repetida en dos partes del archivo. Se centralizó en la función `claveFechaPedido()`, que ahora se utiliza en ambos lugares. | `Centralizar conversión de fechas de pedidos` |
+| Hay lógica repetida en dos o más lugares | No | `Principal.gs`: la expresión `claveFecha(parsearFecha(f[COL.FECHA - 1])  new Date(0))` se encontraba repetida en dos partes del archivo. Se centralizó en la función `claveFechaPedido()`, que ahora se utiliza en ambos lugares. | `Centralizar conversión de fechas de pedidos` |
 | Hay archivos o código que no se usan | No | `Principal.gs`: `COL.TELEFONO` corresponde a la columna donde se conserva el teléfono del cliente. `COL.COMENTARIO` forma parte del registro de calificaciones. La calificación y el comentario se guardan mediante un rango de dos columnas consecutivas a partir de `COL.CALIFICACION`. | No requiere corrección. |
 | Las versiones del archivo coinciden con la ficha del stack |No hay diferencia|flujo/appsscript.json: runtimeVersion V8, igual que la ficha de 5-herramientas.md. La versión de clasp y Node se anotó a mano en la ficha|No hay que corregir|
 | Hay páginas web, HTML o archivos de interfaz que el proyecto no pide |No|No hay|No hay que corregir |
