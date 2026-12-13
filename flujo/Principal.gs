@@ -217,7 +217,7 @@ function procesarPendientes() {
       try {
         if (estado === '' && tieneDatos) {
           procesarFila(ctx, numFila, fila);
-        } else if (estado === ESTADOS.ENTREGADO && String(fila[COL.SOLICITUD - 1]).trim() === '') {
+        } else if (estado === ESTADOS.ENTREGADO && (!String(fila[COL.SOLICITUD - 1]).trim() || String(fila[COL.SOLICITUD - 1]).indexOf('No enviada:') === 0)) {
           solicitarCalificacion(ctx, numFila, fila);
         }
       } catch (err) {
