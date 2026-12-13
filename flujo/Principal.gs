@@ -215,7 +215,13 @@ function procesarPendientes() {
     try {
       if (estado === '' && (tieneDatos || tieneRecepcion)) {
         procesarFila(ctx, numFila, fila);
-      } else if (estado === ESTADOS.ENTREGADO && String(fila[COL.SOLICITUD - 1]).trim() === '') {
+      } else if (
+        estado === ESTADOS.ENTREGADO &&
+        (
+          String(fila[COL.SOLICITUD - 1]).trim() === '' ||
+          String(fila[COL.SOLICITUD - 1]).trim().startsWith('No enviada:')
+        )
+      ) {
         solicitarCalificacion(ctx, numFila, fila);
       }
     } catch (err) {
