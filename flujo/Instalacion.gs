@@ -49,7 +49,7 @@ function instalar() {
   ScriptApp.newTrigger('alRecibirCalificacion').forForm(formCalificacion).onFormSubmit().create();
   ScriptApp.newTrigger('procesarPendientes').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('reporteDiario').timeBased().everyDays(1).atHour(20).create();
-
+  ScriptApp.newTrigger('alEditarCatalogos').forSpreadsheet(libro).onEdit().create();
   console.log('Hoja: ' + libro.getUrl());
   console.log('Formulario de pedidos: ' + formPedidos.getPublishedUrl());
 }
@@ -68,6 +68,31 @@ function actualizarOpciones() {
     if (item.getTitle() === PREGUNTAS.ZONA) lista.setChoiceValues(zonas);
     if (item.getTitle() === PREGUNTAS.FRANJA) lista.setChoiceValues(franjas);
   });
+}
+
+function alEditarCatalogos(e) {
+  const nombreHoja = e.range.getSheet().getName();
+
+  if (
+    nombreHoja === HOJAS.REPARTIDORES ||
+    nombreHoja === HOJAS.FRANJAS
+  ) {
+    actualizarOpciones();
+  }
+}
+
+function registrarDisparadorCatalogos() {
+  const libro = abrirLibro();
+
+  const existe = ScriptApp.getProjectTriggers()
+    .some(t => t.getHandlerFunction() === 'alEditarCatalogos');
+
+  if (!existe) {
+    ScriptApp.newTrigger('alEditarCatalogos')
+      .forSpreadsheet(libro)
+      .onEdit()
+      .create();
+  }
 }
 
 function armarPedidos(hoja) {
