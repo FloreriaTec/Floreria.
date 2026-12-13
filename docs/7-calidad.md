@@ -14,7 +14,7 @@ Cómo medir: toma 5 pedidos de prueba. Una persona hace el proceso a mano (regis
 
 `Pruebas.gs` ejecuta los casos marcados con (auto): corre `pruebas()` y copia el resultado de la pestaña Pruebas. Los marcados (vivo) se hacen con el formulario y la hoja.
 
-| Prueba | Requisito | Datos de entrada | Esperado | Pasa |
+| Prueba | Requisito | Datos de entrada | Esperado | Obtenido | Pasa |
 |---|---|---|---|---|
 | 1 (vivo) | RF1 | 10 pedidos válidos enviados por el formulario | 10 filas con 10 IDs distintos |si|
 | 2 (auto) | RF2 | Correo `clientesinarroba.com` | Error "Correo no válido" |si|
@@ -41,11 +41,11 @@ Cómo medir: toma 5 pedidos de prueba. Una persona hace el proceso a mano (regis
 
 ## 3. Revisión de código
 
-Cada integrante revisa lo que hizo el otro; si trabajas solo, intercambia la revisión con otro equipo. Lo que encuentren se corrige y se anota el commit. Marca Sí o No con archivo y línea reales.
+Cada integrante revisa lo que hizo el otro. Los resultados de ejecución deben capturarse después de correr las pruebas en Apps Script; no se declara aprobado un caso vivo sin evidencia. La corrección de la duplicación de clave de fecha quedó en la rama correcciones-revision-profesor, en Principal.gs, mediante claveFechaDeCelda().
 
 | Revisión | Sí / No | Dónde (archivo y línea) | Commit de la corrección |
 |---|---|---|---|
-| Hay lógica repetida en dos o más lugares |si|Principal.gs líneas 94 y 326: la misma expresión claveFecha(parsearFecha(f[COL.FECHA - 1]) new Date(0)). La validación de correo no se repite: solo está en Logica.gs línea 59 (correoValido)|Sin corrección: son dos líneas iguales de bajo riesgo; se puede mover a una función claveDeCelda|Sin corrección: son dos líneas iguales de bajo riesgo; se puede mover a una función claveDeCelda|
+| Hay lógica repetida en dos o más lugares |Corregido en rama|flujo/Principal.gs: claveFechaDeCelda centraliza la conversión|Commit b1219977|
 | Hay archivos o código que no se usan |si|Principal.gs, constantes COL.TELEFONO y COL.COMENTARIO: describen columnas de la hoja pero ninguna función las usa. Todas las funciones se llaman al menos una vez|Sin corrección: documentan el orden de las columnas|
 | Las versiones del archivo coinciden con la ficha del stack |No hay diferencia|flujo/appsscript.json: runtimeVersion V8, igual que la ficha de 5-herramientas.md. La versión de clasp y Node se anotó a mano en la ficha|No hay que corregir|
 | Hay páginas web, HTML o archivos de interfaz que el proyecto no pide |No|No hay|No hay que corregir |
