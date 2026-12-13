@@ -86,12 +86,18 @@ function horaTexto(valor) {
   return String(valor).trim();
 }
 
+function claveFechaDeCelda(valor) {
+  const fecha = parsearFecha(valor);
+  return claveFecha(fecha || new Date(0));
+}
+
 function entregasProgramadas(filas) {
   return filas
-    .filter(f => [ESTADOS.ASIGNADO, ESTADOS.ENTREGADO].indexOf(String(f[COL.ESTADO - 1]).trim()) !== -1)
+    .filter(f => [ESTADOS.ASIGNADO, ESTADOS.ENTREGADO].indexOf(String(f[COL.ESTADO - 1]).trim()) !== -1
+      && String(f[COL.REPARTIDOR - 1]).trim() !== '')
     .map(f => ({
       repartidor: String(f[COL.REPARTIDOR - 1]).trim(),
-      fecha: claveFecha(parsearFecha(f[COL.FECHA - 1]) || new Date(0)),
+      fecha: claveFechaDeCelda(f[COL.FECHA - 1]),
       hora: horaTexto(f[COL.HORA - 1])
     }));
 }
@@ -149,7 +155,13 @@ function alRecibirCalificacion(e) {
       console.warn('Calificación ignorada: no existe el pedido', id);
       return;
     }
-    hoja.getRange(posicion + 2, COL.CALIFICACION, 1, 2).setValues([[puntos, comentario]]);
+    const filaPedido = posicion + 2;
+    const estadoPedido = String(hoja.getRange(filaPedido, COL.ESTADO).getValue()).trim();
+    if (estadoPedido !== ESTADOS.ENTREGADO) {
+      console.warn('Calificación ignorada: el pedido todavía no está Entregado', id, estadoPedido);
+      return;
+    }
+    hoja.getRange(filaPedido, COL.CALIFICACION, 1, 2).setValues([[puntos, comentario]]);
   } finally {
     lock.releaseLock();
   }
@@ -201,8 +213,7 @@ function procesarPendientes() {
     datos.forEach((fila, i) => {
       const numFila = i + 2;
       const estado = String(fila[COL.ESTADO - 1]).trim();
-      const tieneDatos = [COL.CLIENTE, COL.CORREO, COL.ARREGLO, COL.DIRECCION, COL.ZONA, COL.FECHA]
-        .some(c => String(fila[c - 1]).trim() !== '');
+      const tieneDatos = fila.slice(COL.RECIBIDO - 1, COL.FRANJA).some(v => String(v).trim() !== '');
       try {
         if (estado === '' && tieneDatos) {
           procesarFila(ctx, numFila, fila);
@@ -282,6 +293,8 @@ function procesarFila(ctx, numFila, fila) {
 
 /** Pedido con error o sin cupo: queda marcado y se avisa al dueño (y al cliente si hay correo). */
 function cerrarSinAsignar(ctx, numFila, pedido, estado, motivo) {
+  // Los pedidos sin cupo o inválidos nunca deben conservar una asignación anterior.
+  ctx.hoja.getRange(numFila, COL.REPARTIDOR, 1, 2).clearContent();
   ctx.hoja.getRange(numFila, COL.ESTADO, 1, 2).setValues([[estado, motivo]]);
   avisarDueno(ctx, estado + ': pedido ' + pedido.id,
     'El pedido ' + pedido.id + ' de "' + pedido.cliente + '" quedó en estado ' + estado + '.\n\nMotivo: ' + motivo +
