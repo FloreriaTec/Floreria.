@@ -149,7 +149,18 @@ function alRecibirCalificacion(e) {
       console.warn('Calificación ignorada: no existe el pedido', id);
       return;
     }
-    hoja.getRange(posicion + 2, COL.CALIFICACION, 1, 2).setValues([[puntos, comentario]]);
+    
+    const estadoPedido = String(
+      hoja.getRange(posicion + 2, COL.ESTADO).getValue()
+    ).trim();
+    
+    if (estadoPedido !== ESTADOS.ENTREGADO) {
+      console.warn('Calificación ignorada: el pedido aún no está entregado', id);
+      return;
+    }
+
+    hoja.getRange(posicion + 2, COL.CALIFICACION, 1, 2)
+      .setValues([[puntos, comentario]]);
   } finally {
     lock.releaseLock();
   }
