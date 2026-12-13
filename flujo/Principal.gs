@@ -115,7 +115,84 @@ function enviar(destino, asunto, cuerpo) {
 function avisarDueno(ctx, asunto, cuerpo) {
   return enviar(ctx.config.correo_dueno, '[' + ctx.config.nombre_floreria + '] ' + asunto, cuerpo);
 }
+function reintentarCorreosPendientes() {
+  const propiedades = PropertiesService.getScriptProperties();
+  const todas = propiedades.getProperties();
+  const prefijo = 'CORREOS_PENDIENTES_';
+  const maxIntentos = 3;
 
+  const libro = abrirLibro();
+  const hoja = libro.getSheetByName(HOJAS.PEDIDOS);
+
+  Object.keys(todas).forEach(clave => {
+    if (!clave.startsWith(prefijo)) return;
+
+    const id = clave.substring(prefijo.length);
+    let pendientes;
+
+    try {
+      pendientes = JSON.parse(todas[clave]);
+      if (!Array.isArray(pendientes)) throw new Error('Formato inválido');
+    } catch (err) {
+      console.error('No se pudieron leer los correos pendientes: ' + clave);
+      return;
+    }
+
+    const restantes = [];
+    const agotados = [];
+
+    pendientes.forEach(correo => {
+      const error = enviar(correo.destino, correo.asunto, correo.cuerpo);
+
+      if (!error) return;
+
+      correo.intentos = Number(correo.intentos || 0) + 1;
+
+      if (correo.intentos >= maxIntentos) {
+        agotados.push(correo.destino);
+      } else {
+        restantes.push(correo);
+      }
+    });
+
+    const filaIds = hoja.getLastRow() < 2 ? [] :
+      hoja.getRange(2, COL.ID, hoja.getLastRow() - 1, 1)
+        .getValues().map(f => String(f[0]).trim());
+
+    const posicion = filaIds.indexOf(id);
+
+    if (restantes.length === 0) {
+      propiedades.deleteProperty(clave);
+    } else {
+      propiedades.setProperty(clave, JSON.stringify(restantes));
+    }
+
+    if (posicion !== -1) {
+      const numFila = posicion + 2;
+      let detalle = String(
+        hoja.getRange(numFila, COL.DETALLE).getValue()
+      );
+
+      detalle = detalle.replace(
+        /;?\s*Correos pendientes de reintento:.*$/i, ''
+      ).trim();
+
+      if (restantes.length > 0) {
+        detalle += (detalle ? '; ' : '') +
+          'Correos pendientes de reintento: ' +
+          restantes.map(c => c.destino).join(', ');
+      }
+
+      if (agotados.length > 0) {
+        detalle += (detalle ? '; ' : '') +
+          'No se pudieron enviar después de 3 intentos: ' +
+          agotados.join(', ');
+      }
+
+      hoja.getRange(numFila, COL.DETALLE).setValue(detalle);
+    }
+  });
+}
 // ---------------------------------------------------------------- disparadores
 
 /** Disparador del formulario de pedidos: agrega el pedido a la hoja y lo procesa. */
@@ -213,6 +290,8 @@ function procesarPendientes() {
       hoy: new Date()
     };
 
+    reintentarCorreosPendientes();
+
   datos.forEach((fila, i) => {
     const numFila = i + 2;
     const estado = String(fila[COL.ESTADO - 1]).trim();
@@ -280,28 +359,69 @@ function procesarFila(ctx, numFila, fila) {
     .setValues([[resultado.repartidor.nombre, resultado.hora, ESTADOS.ASIGNADO, detalle]]);
   ctx.ocupados.push({ repartidor: resultado.repartidor.nombre, fecha: claveFecha(fecha), hora: resultado.hora });
 
-  const cuando = formatearFecha(fecha) + ' a las ' + resultado.hora;
-  const fallas = [
-    enviar(pedido.correo, 'Tu pedido ' + id + ' está confirmado',
-      'Hola ' + pedido.cliente + ',\n\n' +
-      'Confirmamos tu pedido ' + id + ' (' + pedido.arreglo + ').\n' +
-      'Entrega: ' + cuando + '\n' +
-      'Dirección: ' + pedido.direccion + '\n' +
-      'Repartidor: ' + resultado.repartidor.nombre + '\n\n' +
-      'Gracias por tu compra.\n' + ctx.config.nombre_floreria)
-  ];
+    const cuando = formatearFecha(fecha) + ' a las ' + resultado.hora;
+
+  const correosPendientes = [];
+
+  const correoCliente = enviar(
+    pedido.correo,
+    'Tu pedido ' + id + ' está confirmado',
+    'Hola ' + pedido.cliente + ',\n\n' +
+    'Confirmamos tu pedido ' + id + ' (' + pedido.arreglo + ').\n' +
+    'Entrega: ' + cuando + '\n' +
+    'Dirección: ' + pedido.direccion + '\n' +
+    'Repartidor: ' + resultado.repartidor.nombre + '\n\n' +
+    'Gracias por tu compra.\n' + ctx.config.nombre_floreria
+  );
+
+  if (correoCliente) {
+    correosPendientes.push({
+      destino: pedido.correo,
+      asunto: 'Tu pedido ' + id + ' está confirmado',
+      cuerpo: 'Hola ' + pedido.cliente + ',\n\n' +
+        'Confirmamos tu pedido ' + id + ' (' + pedido.arreglo + ').\n' +
+        'Entrega: ' + cuando + '\n' +
+        'Dirección: ' + pedido.direccion + '\n' +
+        'Repartidor: ' + resultado.repartidor.nombre + '\n\n' +
+        'Gracias por tu compra.\n' + ctx.config.nombre_floreria
+    });
+  }
+
   if (resultado.repartidor.correo) {
-    fallas.push(enviar(resultado.repartidor.correo, 'Nueva entrega ' + id + ' el ' + cuando,
+    const asuntoRepartidor = 'Nueva entrega ' + id + ' el ' + cuando;
+    const cuerpoRepartidor =
       'Pedido ' + id + ': ' + pedido.arreglo + '\n' +
       'Cliente: ' + pedido.cliente + '\n' +
       'Dirección: ' + pedido.direccion + ' (zona ' + pedido.zona + ')\n' +
       'Entrega: ' + cuando + '\n\n' +
-      'Cuando la entregues, cambia el Estado a "Entregado" en la hoja Pedidos.'));
+      'Cuando la entregues, cambia el Estado a "Entregado" en la hoja Pedidos.';
+
+    const correoRepartidor = enviar(
+      resultado.repartidor.correo,
+      asuntoRepartidor,
+      cuerpoRepartidor
+    );
+
+    if (correoRepartidor) {
+      correosPendientes.push({
+        destino: resultado.repartidor.correo,
+        asunto: asuntoRepartidor,
+        cuerpo: cuerpoRepartidor
+      });
+    }
   }
-  const mal = fallas.filter(f => f);
-  if (mal.length > 0) {
-    detalle = (detalle ? detalle + '; ' : '') + 'Correo no enviado: ' + mal.join(' | ');
-    hoja.getRange(numFila, COL.DETALLE).setValue(detalle);
+
+  if (correosPendientes.length > 0) {
+    PropertiesService.getScriptProperties().setProperty(
+      'CORREOS_PENDIENTES_' + id,
+      JSON.stringify(correosPendientes)
+    );
+
+    hoja.getRange(numFila, COL.DETALLE).setValue(
+      (detalle ? detalle + '; ' : '') +
+      'Correos pendientes de reintento: ' +
+      correosPendientes.map(c => c.destino).join(', ')
+    );
   }
 }
 
