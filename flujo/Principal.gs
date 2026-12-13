@@ -86,12 +86,16 @@ function horaTexto(valor) {
   return String(valor).trim();
 }
 
+function claveFechaPedido(valor) {
+  return claveFecha(parsearFecha(valor) || new Date(0));
+}
+
 function entregasProgramadas(filas) {
   return filas
     .filter(f => [ESTADOS.ASIGNADO, ESTADOS.ENTREGADO].indexOf(String(f[COL.ESTADO - 1]).trim()) !== -1)
     .map(f => ({
       repartidor: String(f[COL.REPARTIDOR - 1]).trim(),
-      fecha: claveFecha(parsearFecha(f[COL.FECHA - 1]) || new Date(0)),
+      fecha: claveFechaPedido(f[COL.FECHA - 1]),
       hora: horaTexto(f[COL.HORA - 1])
     }));
 }
@@ -209,11 +213,6 @@ function procesarPendientes() {
       hoy: new Date()
     };
 
-  const tieneDatos = [COL.CLIENTE, COL.CORREO, COL.ARREGLO, COL.DIRECCION, COL.ZONA, COL.FECHA]
-    .some(c => String(fila[c - 1]).trim() !== '');
-  
-  const tieneRecepcion = String(fila[COL.RECIBIDO - 1]).trim() !== '';
-  
   datos.forEach((fila, i) => {
     const numFila = i + 2;
     const estado = String(fila[COL.ESTADO - 1]).trim();
@@ -350,7 +349,7 @@ function reporteDiario() {
     hoja.getRange(2, 1, hoja.getLastRow() - 1, ENCABEZADOS.length).getValues();
   const pedidos = filas.map(f => ({
     estado: String(f[COL.ESTADO - 1]).trim(),
-    fecha: claveFecha(parsearFecha(f[COL.FECHA - 1]) || new Date(0)),
+    fecha: claveFechaPedido(f[COL.FECHA - 1]),
     recibido: esFecha(f[COL.RECIBIDO - 1]) ? claveFecha(f[COL.RECIBIDO - 1]) : '',
     repartidor: String(f[COL.REPARTIDOR - 1]).trim(),
     calificacion: typeof f[COL.CALIFICACION - 1] === 'number' ? f[COL.CALIFICACION - 1] : NaN
