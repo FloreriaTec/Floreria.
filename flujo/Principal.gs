@@ -217,6 +217,8 @@ function procesarPendientes() {
       try {
         if (estado === '' && tieneDatos) {
           procesarFila(ctx, numFila, fila);
+        } else if (estado === ESTADOS.ASIGNADO && String(fila[COL.DETALLE - 1]).indexOf('Correo pendiente:') !== -1) {
+          reintentarAvisosAsignacion(ctx, numFila, fila);
         } else if (estado === ESTADOS.ENTREGADO && (!String(fila[COL.SOLICITUD - 1]).trim() || String(fila[COL.SOLICITUD - 1]).indexOf('No enviada:') === 0)) {
           solicitarCalificacion(ctx, numFila, fila);
         }
@@ -266,29 +268,48 @@ function procesarFila(ctx, numFila, fila) {
     .setValues([[resultado.repartidor.nombre, resultado.hora, ESTADOS.ASIGNADO, detalle]]);
   ctx.ocupados.push({ repartidor: resultado.repartidor.nombre, fecha: claveFecha(fecha), hora: resultado.hora });
 
+  enviarAvisosAsignacion(ctx, numFila, pedido, resultado, []);
+}
+
+/** Envía o reintenta únicamente los destinatarios que siguen pendientes. */
+function enviarAvisosAsignacion(ctx, numFila, pedido, resultado, pendientes) {
+  const fecha = parsearFecha(pedido.fecha);
   const cuando = formatearFecha(fecha) + ' a las ' + resultado.hora;
-  const fallas = [
-    enviar(pedido.correo, 'Tu pedido ' + id + ' está confirmado',
-      'Hola ' + pedido.cliente + ',\n\n' +
-      'Confirmamos tu pedido ' + id + ' (' + pedido.arreglo + ').\n' +
-      'Entrega: ' + cuando + '\n' +
-      'Dirección: ' + pedido.direccion + '\n' +
-      'Repartidor: ' + resultado.repartidor.nombre + '\n\n' +
-      'Gracias por tu compra.\n' + ctx.config.nombre_floreria)
-  ];
-  if (resultado.repartidor.correo) {
-    fallas.push(enviar(resultado.repartidor.correo, 'Nueva entrega ' + id + ' el ' + cuando,
-      'Pedido ' + id + ': ' + pedido.arreglo + '\n' +
-      'Cliente: ' + pedido.cliente + '\n' +
-      'Dirección: ' + pedido.direccion + ' (zona ' + pedido.zona + ')\n' +
-      'Entrega: ' + cuando + '\n\n' +
-      'Cuando la entregues, cambia el Estado a "Entregado" en la hoja Pedidos.'));
+  const porEnviar = pendientes.length ? pendientes.slice() : ['cliente', 'repartidor'];
+  const fallidos = [];
+  if (porEnviar.indexOf('cliente') !== -1 && correoValido(pedido.correo)) {
+    const error = enviar(pedido.correo, 'Tu pedido ' + pedido.id + ' está confirmado',
+      'Hola ' + pedido.cliente + ',\\n\\nConfirmamos tu pedido ' + pedido.id + ' (' + pedido.arreglo + ').\\n' +
+      'Entrega: ' + cuando + '\\nDirección: ' + pedido.direccion + '\\nRepartidor: ' + resultado.repartidor.nombre +
+      '\\n\\nGracias por tu compra.\\n' + ctx.config.nombre_floreria);
+    if (error) fallidos.push('cliente');
   }
-  const mal = fallas.filter(f => f);
-  if (mal.length > 0) {
-    detalle = (detalle ? detalle + '; ' : '') + 'Correo no enviado: ' + mal.join(' | ');
-    hoja.getRange(numFila, COL.DETALLE).setValue(detalle);
+  if (porEnviar.indexOf('repartidor') !== -1 && resultado.repartidor.correo) {
+    const error = enviar(resultado.repartidor.correo, 'Nueva entrega ' + pedido.id + ' el ' + cuando,
+      'Pedido ' + pedido.id + ': ' + pedido.arreglo + '\\nCliente: ' + pedido.cliente + '\\nDirección: ' +
+      pedido.direccion + ' (zona ' + pedido.zona + ')\\nEntrega: ' + cuando +
+      '\\n\\nCuando la entregues, cambia el Estado a "Entregado" en la hoja Pedidos.');
+    if (error) fallidos.push('repartidor');
   }
+  const actual = String(ctx.hoja.getRange(numFila, COL.DETALLE).getValue()).trim();
+  const base = actual.indexOf('Correo pendiente:') === 0 ? '' : actual;
+  const detalle = [base, fallidos.length ? 'Correo pendiente: ' + fallidos.join(',') : ''].filter(Boolean).join('; ');
+  ctx.hoja.getRange(numFila, COL.DETALLE).setValue(detalle);
+}
+
+function reintentarAvisosAsignacion(ctx, numFila, fila) {
+  const detalle = String(fila[COL.DETALLE - 1]);
+  const pendientes = detalle.replace(/^.*Correo pendiente:/, '').split(',').map(x => x.trim()).filter(Boolean);
+  const nombre = String(fila[COL.REPARTIDOR - 1]).trim();
+  const repartidor = ctx.repartidores.find(r => r.nombre === nombre);
+  if (!repartidor || !pendientes.length) return;
+  const pedido = {
+    id: String(fila[COL.ID - 1]).trim(), cliente: String(fila[COL.CLIENTE - 1]).trim(),
+    correo: String(fila[COL.CORREO - 1]).trim(), arreglo: String(fila[COL.ARREGLO - 1]).trim(),
+    direccion: String(fila[COL.DIRECCION - 1]).trim(), zona: String(fila[COL.ZONA - 1]).trim(),
+    fecha: fila[COL.FECHA - 1]
+  };
+  enviarAvisosAsignacion(ctx, numFila, pedido, { repartidor: repartidor, hora: horaTexto(fila[COL.HORA - 1]) }, pendientes);
 }
 
 /** Pedido con error o sin cupo: queda marcado y se avisa al dueño (y al cliente si hay correo). */
