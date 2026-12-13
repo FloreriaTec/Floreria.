@@ -28,7 +28,7 @@ Calificación de 1 a 5 por el peso del criterio. Las tres opciones salen del cat
 
 ## 2. Ficha del stack
 
-Cada fila es una pieza que está en el proyecto. Las versiones se verifican en tu equipo o en la herramienta antes de entregar.
+Cada fila es una pieza que está en el proyecto. Las versiones se verifican en el equipo antes de entregar; no se inventan versiones ni se sustituyen por valores de ejemplo.
 
 | Pieza | Tipo | Versión exacta | Qué hace en mi proyecto | Qué otra opción descarté y por qué |
 |---|---|---|---|---|
@@ -37,8 +37,8 @@ Cada fila es una pieza que está en el proyecto. Las versiones se verifican en t
 | Google Forms | herramienta sin código | Servicio de Google, sin versión propia (consultado en dic-2026) | Es el disparador: el cliente envía el pedido y el cliente califica la entrega | Página web propia: la práctica prohíbe HTML e interfaz |
 | Google Sheets | servicio o API | Servicio de Google, sin versión propia (consultado en dic-2026) | Guarda pedidos, repartidores, franjas y configuración; el dueño lo consulta sin instalar nada | CSV o SQLite en el repositorio: no se actualizan solos desde la nube sin hacer commits |
 | Servicio de correo de Apps Script (`MailApp`) | servicio o API | Servicio de Google, sin versión propia | Envía confirmaciones, avisos, solicitudes de calificación y el reporte | Telegram: el cliente de una florería no tiene por qué tener un bot; el correo ya lo usan todos |
-| clasp | servicio o API | *Completar con `3.4.1`* (se instala con Node.js: *completar con `v26.14.0`*) | Cliente de línea de comandos de la API de Apps Script: baja y sube el código para guardarlo en GitHub | Copiar y pegar el código a mano: se desactualiza el repositorio |
-| GitHub | servicio o API | Servicio web; el repositorio es `FloreriaTec/Floreria` | Guarda el código, los documentos, el tablero y los commits | GitLab: la práctica pide GitHub |
+| clasp | servicio o API | Pendiente de verificar en el equipo con `clasp --version` y `node --version` | Cliente de línea de comandos de la API de Apps Script: baja y sube el código para guardarlo en GitHub | Copiar y pegar el código a mano: se desactualiza el repositorio |
+| GitHub | servicio o API | Servicio web; el repositorio es `FloreriaTec/Floreria.` | Guarda el código, los documentos, el tablero y los commits | GitLab: la práctica pide GitHub |
 
 
 ## 3. Decisiones de diseño
