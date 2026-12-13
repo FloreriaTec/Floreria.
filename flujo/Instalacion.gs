@@ -49,9 +49,19 @@ function instalar() {
   ScriptApp.newTrigger('alRecibirCalificacion').forForm(formCalificacion).onFormSubmit().create();
   ScriptApp.newTrigger('procesarPendientes').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('reporteDiario').timeBased().everyDays(1).atHour(20).create();
+  ScriptApp.newTrigger('alCambiarConfiguracion').forSpreadsheet(libro).onEdit().create();
 
   console.log('Hoja: ' + libro.getUrl());
   console.log('Formulario de pedidos: ' + formPedidos.getPublishedUrl());
+}
+
+/** Sincroniza las opciones del formulario cuando cambian zonas, repartidores o franjas. */
+function alCambiarConfiguracion(e) {
+  if (!e || !e.range) return;
+  const nombreHoja = e.range.getSheet().getName();
+  if (nombreHoja === HOJAS.REPARTIDORES || nombreHoja === HOJAS.FRANJAS) {
+    actualizarOpciones();
+  }
 }
 
 /** Vuelve a leer zonas y franjas de la hoja y las pone como opciones del formulario. */
