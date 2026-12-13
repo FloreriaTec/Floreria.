@@ -50,7 +50,7 @@ flowchart TD
 2. Crea cuatro archivos de script con los nombres `Logica`, `Principal`, `Instalacion` y `Pruebas` y pega el contenido de cada `.gs` de la carpeta `flujo`. En Configuración del proyecto activa "Mostrar el archivo de manifiesto appsscript.json" y pega el contenido de `appsscript.json`.
 3. Elige la función `instalar` y pulsa Ejecutar. Acepta los permisos (Hojas de cálculo, Formularios, Correo y Disparadores).
 4. En el registro de ejecución aparece la liga de la hoja y la del formulario de pedidos. También quedan en la pestaña Config.
-5. En la pestaña Repartidores cambia los correos de ejemplo por los reales o déjalos con el tuyo para ver los avisos.
+5. Para la demostración usa exclusivamente identidades, teléfonos y correos ficticios controlados por el equipo. Oculta la cuenta de Google y cualquier correo personal en capturas y video.
 6. Ejecuta `pruebas` una vez: la pestaña Pruebas debe mostrar todo en "Sí".
 
 **Para guardar el código en GitHub con clasp** (así el repositorio tiene la versión que corre):
@@ -75,6 +75,6 @@ Prepara los datos de prueba del docente (formulario o filas pegadas en Pedidos) 
 3. Muestra cómo cada fila recibe repartidor, hora y estado; el pedido que rebasa el máximo queda como Sin cupo; los que traen errores quedan con su motivo.
 4. Muestra los correos recibidos (cliente, repartidor, dueño).
 5. Cambia un pedido a Entregado, espera la revisión de 5 min (o ejecuta `procesarPendientes`) y muestra el correo con la liga de calificación y la nota guardada tras responderla.
-6. Ejecuta `reporteDiario` y muestra el correo del reporte.
+6. Comprueba el reporte programado en el historial de ejecuciones y muestra el correo recibido. Una ejecución manual sirve solo como prueba aislada, no como evidencia de automatización programada.
 
-Antes de la demo: confirma con el docente cómo te entregará los datos (formulario o filas) y comprueba que las fechas de sus pedidos no hayan pasado, porque la fecha pasada se rechaza como error. Si necesitas aceptarlas, cambia `rechazar_fechas_pasadas` a No en la pestaña Config.
+Antes de la demo: confirma con el docente cómo te entregará los datos (formulario o filas) y comprueba que las fechas de sus pedidos no hayan pasado, porque la fecha pasada se rechaza como error. Usa una hoja y formularios de prueba separados de cualquier operación real. No compartas credenciales ni datos personales en evidencias.
