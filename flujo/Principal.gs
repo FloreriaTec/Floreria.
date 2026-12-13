@@ -203,16 +203,26 @@ function procesarPendientes() {
   
   const tieneRecepcion = String(fila[COL.RECIBIDO - 1]).trim() !== '';
   
-  try {
-    if (estado === '' && (tieneDatos || tieneRecepcion)) {
-      procesarFila(ctx, numFila, fila);
-    } else if (estado === ESTADOS.ENTREGADO && String(fila[COL.SOLICITUD - 1]).trim() === '') {
-      solicitarCalificacion(ctx, numFila, fila);
-    } catch (err) {
-        hoja.getRange(numFila, COL.ESTADO, 1, 2).setValues([[ESTADOS.ERROR, 'Falla interna: ' + (err.message || err)]]);
-        avisarDueno(ctx, 'Falla al procesar la fila ' + numFila, String(err.stack || err));
+  datos.forEach((fila, i) => {
+    const numFila = i + 2;
+    const estado = String(fila[COL.ESTADO - 1]).trim();
+  
+    const tieneDatos = [COL.CLIENTE, COL.CORREO, COL.ARREGLO, COL.DIRECCION, COL.ZONA, COL.FECHA]
+      .some(c => String(fila[c - 1]).trim() !== '');
+  
+    const tieneRecepcion = String(fila[COL.RECIBIDO - 1]).trim() !== '';
+  
+    try {
+      if (estado === '' && (tieneDatos || tieneRecepcion)) {
+        procesarFila(ctx, numFila, fila);
+      } else if (estado === ESTADOS.ENTREGADO && String(fila[COL.SOLICITUD - 1]).trim() === '') {
+        solicitarCalificacion(ctx, numFila, fila);
       }
-    });
+    } catch (err) {
+      hoja.getRange(numFila, COL.ESTADO, 1, 2).setValues([[ESTADOS.ERROR, 'Falla interna: ' + (err.message || err)]]);
+      avisarDueno(ctx, 'Falla al procesar la fila ' + numFila, String(err.stack || err));
+    }
+  });
   } finally {
     lock.releaseLock();
   }
