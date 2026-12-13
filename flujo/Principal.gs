@@ -3,26 +3,29 @@
  * Los disparadores y los pasos del flujo. Usa Sheets, Forms y correo de Google;
  * las decisiones las toma Logica.gs.
  *
- * Disparadores (los crea instalar()):
+ * Disparadores (los crea instalar() y registrarDisparadorCatalogos(); se revisan con verificarDisparadores()):
  *   alRecibirPedido        -> se envía el formulario de pedidos
  *   alRecibirCalificacion  -> se envía el formulario de calificación
- *   procesarPendientes     -> cada 5 min (respaldo: filas pegadas a mano, entregas marcadas)
- *   reporteDiario          -> todos los días a las 20:00
+ *   procesarPendientes     -> cada 5 min (respaldo: filas pegadas a mano, reintentos de correo, entregas marcadas)
+ *   reporteDiario          -> todos los días; Apps Script lo ejecuta en algún momento entre las 20:00 y las 21:00
+ *   alEditarCatalogos      -> al editar las hojas Repartidores o Franjas (actualiza las opciones del formulario)
  */
 
-const HOJAS = { PEDIDOS: 'Pedidos', REPARTIDORES: 'Repartidores', FRANJAS: 'Franjas', CONFIG: 'Config' };
+const HOJAS = {
+  PEDIDOS: 'Pedidos', REPARTIDORES: 'Repartidores', FRANJAS: 'Franjas', CONFIG: 'Config', BITACORA: 'Bitácora'
+};
 
 const ENCABEZADOS = [
   'ID', 'Recibido', 'Cliente', 'Correo', 'Teléfono', 'Arreglo', 'Dirección', 'Zona',
   'Fecha de entrega', 'Franja', 'Repartidor', 'Hora confirmada', 'Estado', 'Detalle',
-  'Calificación solicitada', 'Calificación', 'Comentario'
+  'Calificación solicitada', 'Calificación', 'Comentario', 'Confirmación enviada'
 ];
 
 // Número de columna (desde 1) de cada dato en la pestaña Pedidos.
 const COL = {
   ID: 1, RECIBIDO: 2, CLIENTE: 3, CORREO: 4, TELEFONO: 5, ARREGLO: 6, DIRECCION: 7, ZONA: 8,
   FECHA: 9, FRANJA: 10, REPARTIDOR: 11, HORA: 12, ESTADO: 13, DETALLE: 14,
-  SOLICITUD: 15, CALIFICACION: 16, COMENTARIO: 17
+  SOLICITUD: 15, CALIFICACION: 16, COMENTARIO: 17, CONFIRMACION: 18
 };
 
 const PREGUNTAS = {
@@ -38,6 +41,11 @@ const PREGUNTAS = {
   CALIFICACION: 'Calificación',
   COMENTARIO: 'Comentario'
 };
+
+// Notas que el flujo escribe en la columna Detalle cuando un correo falla y debe reintentarse.
+const SEPARADOR_NOTAS = ' | ';
+const NOTA_CONFIRMACION = 'Confirmación pendiente de reenviar: ';
+const NOTA_CALIFICACION = 'Solicitud de calificación pendiente de reenviar: ';
 
 // ---------------------------------------------------------------- lectura de datos
 
@@ -86,18 +94,95 @@ function horaTexto(valor) {
   return String(valor).trim();
 }
 
-function claveFechaPedido(valor) {
-  return claveFecha(parsearFecha(valor) || new Date(0));
+/** Clave "aaaa-mm-dd" de una celda con fecha (Date o texto); vacía si no se puede leer. */
+function claveDeCelda(valor) {
+  const fecha = parsearFecha(valor);
+  return fecha ? claveFecha(fecha) : '';
 }
 
+function textoDeCelda(fila, columna) {
+  return String(fila[columna - 1]).trim();
+}
+
+/** Arma el pedido (los datos que usa Logica.gs) a partir de una fila de la hoja. */
+function pedidoDeFila(fila) {
+  return {
+    id: textoDeCelda(fila, COL.ID),
+    cliente: textoDeCelda(fila, COL.CLIENTE),
+    correo: textoDeCelda(fila, COL.CORREO),
+    telefono: textoDeCelda(fila, COL.TELEFONO),
+    arreglo: textoDeCelda(fila, COL.ARREGLO),
+    direccion: textoDeCelda(fila, COL.DIRECCION),
+    zona: textoDeCelda(fila, COL.ZONA),
+    fecha: fila[COL.FECHA - 1],
+    franja: textoDeCelda(fila, COL.FRANJA)
+  };
+}
+
+/** Una fila cuenta como pedido si tiene fecha de recepción o cualquier dato capturado. */
+function filaConContenido(fila) {
+  return [COL.RECIBIDO, COL.CLIENTE, COL.CORREO, COL.TELEFONO, COL.ARREGLO, COL.DIRECCION, COL.ZONA, COL.FECHA, COL.FRANJA]
+    .some(c => textoDeCelda(fila, c) !== '');
+}
+
+function tieneAsignacion(fila) {
+  return textoDeCelda(fila, COL.REPARTIDOR) !== '' && textoDeCelda(fila, COL.HORA) !== '';
+}
+
+/** Entregas que ya ocupan lugar: solo pedidos Asignado o Entregado con repartidor, fecha y hora. */
 function entregasProgramadas(filas) {
   return filas
-    .filter(f => [ESTADOS.ASIGNADO, ESTADOS.ENTREGADO].indexOf(String(f[COL.ESTADO - 1]).trim()) !== -1)
+    .filter(f => [ESTADOS.ASIGNADO, ESTADOS.ENTREGADO].indexOf(textoDeCelda(f, COL.ESTADO)) !== -1)
+    .filter(f => tieneAsignacion(f) && claveDeCelda(f[COL.FECHA - 1]) !== '')
     .map(f => ({
-      repartidor: String(f[COL.REPARTIDOR - 1]).trim(),
-      fecha: claveFechaPedido(f[COL.FECHA - 1]),
+      repartidor: textoDeCelda(f, COL.REPARTIDOR),
+      fecha: claveDeCelda(f[COL.FECHA - 1]),
       hora: horaTexto(f[COL.HORA - 1])
     }));
+}
+
+// ---------------------------------------------------------------- notas y bitácora
+
+function sinNota(detalle, prefijo) {
+  return String(detalle).split(SEPARADOR_NOTAS).filter(p => p && p.indexOf(prefijo) !== 0).join(SEPARADOR_NOTAS);
+}
+
+function conNota(detalle, nota) {
+  return detalle ? detalle + SEPARADOR_NOTAS + nota : nota;
+}
+
+/** Deja constancia de lo que hizo el flujo (evidencia de ejecuciones programadas y correcciones). */
+function registrarBitacora(libro, evento, detalle) {
+  try {
+    const hoja = libro.getSheetByName(HOJAS.BITACORA) || crearBitacora(libro);
+    hoja.appendRow([new Date(), evento, detalle]);
+  } catch (err) {
+    console.warn('No se pudo escribir en la bitácora: ' + err);
+  }
+}
+
+function crearBitacora(libro) {
+  const hoja = libro.insertSheet(HOJAS.BITACORA);
+  hoja.getRange(1, 1, 1, 3).setValues([['Fecha y hora', 'Evento', 'Detalle']]).setFontWeight('bold');
+  hoja.setFrozenRows(1);
+  hoja.getRange(2, 1, hoja.getMaxRows() - 1, 1).setNumberFormat('dd/mm/yyyy hh:mm:ss');
+  return hoja;
+}
+
+/** Hojas creadas antes de esta versión no traen la columna 18: se agrega sin reenviar correos viejos. */
+function asegurarColumnaConfirmacion(hoja) {
+  if (String(hoja.getRange(1, COL.CONFIRMACION).getValue()).trim() !== '') return;
+  hoja.getRange(1, COL.CONFIRMACION).setValue(ENCABEZADOS[COL.CONFIRMACION - 1]).setFontWeight('bold');
+  const ultima = hoja.getLastRow();
+  if (ultima >= 2) {
+    const marcas = hoja.getRange(2, 1, ultima - 1, ENCABEZADOS.length).getValues().map(f => {
+      const confirmado = [ESTADOS.ASIGNADO, ESTADOS.ENTREGADO].indexOf(textoDeCelda(f, COL.ESTADO)) !== -1 &&
+        textoDeCelda(f, COL.DETALLE).indexOf('Correo no enviado') === -1;
+      return [confirmado ? 'Anterior a la actualización' : ''];
+    });
+    hoja.getRange(2, COL.CONFIRMACION, marcas.length, 1).setValues(marcas);
+  }
+  hoja.getRange(2, COL.CONFIRMACION, hoja.getMaxRows() - 1, 1).setNumberFormat('dd/mm/yyyy hh:mm');
 }
 
 // ---------------------------------------------------------------- correos
@@ -115,84 +200,7 @@ function enviar(destino, asunto, cuerpo) {
 function avisarDueno(ctx, asunto, cuerpo) {
   return enviar(ctx.config.correo_dueno, '[' + ctx.config.nombre_floreria + '] ' + asunto, cuerpo);
 }
-function reintentarCorreosPendientes() {
-  const propiedades = PropertiesService.getScriptProperties();
-  const todas = propiedades.getProperties();
-  const prefijo = 'CORREOS_PENDIENTES_';
-  const maxIntentos = 3;
 
-  const libro = abrirLibro();
-  const hoja = libro.getSheetByName(HOJAS.PEDIDOS);
-
-  Object.keys(todas).forEach(clave => {
-    if (!clave.startsWith(prefijo)) return;
-
-    const id = clave.substring(prefijo.length);
-    let pendientes;
-
-    try {
-      pendientes = JSON.parse(todas[clave]);
-      if (!Array.isArray(pendientes)) throw new Error('Formato inválido');
-    } catch (err) {
-      console.error('No se pudieron leer los correos pendientes: ' + clave);
-      return;
-    }
-
-    const restantes = [];
-    const agotados = [];
-
-    pendientes.forEach(correo => {
-      const error = enviar(correo.destino, correo.asunto, correo.cuerpo);
-
-      if (!error) return;
-
-      correo.intentos = Number(correo.intentos || 0) + 1;
-
-      if (correo.intentos >= maxIntentos) {
-        agotados.push(correo.destino);
-      } else {
-        restantes.push(correo);
-      }
-    });
-
-    const filaIds = hoja.getLastRow() < 2 ? [] :
-      hoja.getRange(2, COL.ID, hoja.getLastRow() - 1, 1)
-        .getValues().map(f => String(f[0]).trim());
-
-    const posicion = filaIds.indexOf(id);
-
-    if (restantes.length === 0) {
-      propiedades.deleteProperty(clave);
-    } else {
-      propiedades.setProperty(clave, JSON.stringify(restantes));
-    }
-
-    if (posicion !== -1) {
-      const numFila = posicion + 2;
-      let detalle = String(
-        hoja.getRange(numFila, COL.DETALLE).getValue()
-      );
-
-      detalle = detalle.replace(
-        /;?\s*Correos pendientes de reintento:.*$/i, ''
-      ).trim();
-
-      if (restantes.length > 0) {
-        detalle += (detalle ? '; ' : '') +
-          'Correos pendientes de reintento: ' +
-          restantes.map(c => c.destino).join(', ');
-      }
-
-      if (agotados.length > 0) {
-        detalle += (detalle ? '; ' : '') +
-          'No se pudieron enviar después de 3 intentos: ' +
-          agotados.join(', ');
-      }
-
-      hoja.getRange(numFila, COL.DETALLE).setValue(detalle);
-    }
-  });
-}
 // ---------------------------------------------------------------- disparadores
 
 /** Disparador del formulario de pedidos: agrega el pedido a la hoja y lo procesa. */
@@ -203,12 +211,12 @@ function alRecibirPedido(e) {
   abrirLibro().getSheetByName(HOJAS.PEDIDOS).appendRow([
     '', new Date(), dato(PREGUNTAS.CLIENTE), dato(PREGUNTAS.CORREO), dato(PREGUNTAS.TELEFONO),
     dato(PREGUNTAS.ARREGLO), dato(PREGUNTAS.DIRECCION), dato(PREGUNTAS.ZONA),
-    fecha || dato(PREGUNTAS.FECHA), dato(PREGUNTAS.FRANJA), '', '', '', '', '', '', ''
+    fecha || dato(PREGUNTAS.FECHA), dato(PREGUNTAS.FRANJA), '', '', '', '', '', '', '', ''
   ]);
   procesarPendientes();
 }
 
-/** Disparador del formulario de calificación: guarda la nota en la fila del pedido. */
+/** Disparador del formulario de calificación: guarda la nota solo si el pedido ya está Entregado. */
 function alRecibirCalificacion(e) {
   const campos = respuestasPorTitulo(e.response);
   const id = String(campos[normalizar(PREGUNTAS.ID_PEDIDO)] || '').trim();
@@ -222,28 +230,38 @@ function alRecibirCalificacion(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const hoja = abrirLibro().getSheetByName(HOJAS.PEDIDOS);
+    const libro = abrirLibro();
+    const hoja = libro.getSheetByName(HOJAS.PEDIDOS);
     if (hoja.getLastRow() < 2) return;
-    const ids = hoja.getRange(2, COL.ID, hoja.getLastRow() - 1, 1).getValues().map(f => String(f[0]).trim());
-    const posicion = ids.indexOf(id);
+    const filas = hoja.getRange(2, 1, hoja.getLastRow() - 1, ENCABEZADOS.length).getValues();
+    const posicion = filas.findIndex(f => textoDeCelda(f, COL.ID) === id);
     if (posicion === -1) {
       console.warn('Calificación ignorada: no existe el pedido', id);
       return;
     }
-    
-    const estadoPedido = String(
-      hoja.getRange(posicion + 2, COL.ESTADO).getValue()
-    ).trim();
-    
-    if (estadoPedido !== ESTADOS.ENTREGADO) {
-      console.warn('Calificación ignorada: el pedido aún no está entregado', id);
+    const estado = textoDeCelda(filas[posicion], COL.ESTADO);
+    if (estado !== ESTADOS.ENTREGADO) {
+      const motivo = 'Calificación ignorada: el pedido ' + id + ' está en estado "' + estado + '" y solo se califican pedidos Entregado';
+      console.warn(motivo);
+      registrarBitacora(libro, 'calificación ignorada', motivo);
       return;
     }
-
-    hoja.getRange(posicion + 2, COL.CALIFICACION, 1, 2)
-      .setValues([[puntos, comentario]]);
+    const numFila = posicion + 2;
+    hoja.getRange(numFila, COL.CALIFICACION).setValue(puntos);
+    hoja.getRange(numFila, COL.COMENTARIO).setValue(comentario);
   } finally {
     lock.releaseLock();
+  }
+}
+
+/** Disparador al editar la hoja: si cambian Repartidores o Franjas, se actualizan las opciones del formulario. */
+function alEditarCatalogos(e) {
+  const nombre = e && e.range ? e.range.getSheet().getName() : '';
+  if (nombre !== HOJAS.REPARTIDORES && nombre !== HOJAS.FRANJAS) return;
+  try {
+    actualizarOpciones();
+  } catch (err) {
+    registrarBitacora(abrirLibro(), 'catálogos', 'No se pudieron actualizar las opciones del formulario: ' + err);
   }
 }
 
@@ -256,25 +274,31 @@ function respuestasPorTitulo(respuesta) {
   return mapa;
 }
 
+// ---------------------------------------------------------------- recorrido de la hoja
+
 /**
- * Recorre la hoja Pedidos en orden:
- *  - fila sin Estado  -> la valida, asigna repartidor y hora, y avisa
- *  - Estado Entregado sin solicitud -> pide la calificación al cliente
+ * Recorre la hoja Pedidos en orden. Para cada fila:
+ *  - sin Estado y con contenido  -> valida, asigna repartidor y hora, y avisa (también si viene vacía: queda en Error)
+ *  - Sin cupo o Error con repartidor/hora -> limpia la asignación residual
+ *  - Asignado o Entregado sin repartidor u hora -> lo marca como Error (estado inconsistente)
+ *  - Asignado sin confirmación enviada -> reintenta el correo al cliente
+ *  - Entregado sin solicitud de calificación -> la envía (o la reintenta)
  * Es el mismo camino para pedidos del formulario y para filas pegadas a mano.
  */
-function procesarPendientes() {
+function procesarPendientes(evento) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return;
   try {
     const libro = abrirLibro();
     const hoja = libro.getSheetByName(HOJAS.PEDIDOS);
+    asegurarColumnaConfirmacion(hoja);
     if (hoja.getLastRow() < 2) return;
 
     const datos = hoja.getRange(2, 1, hoja.getLastRow() - 1, ENCABEZADOS.length).getValues();
     const repartidores = leerRepartidores(libro);
     let mayor = 0;
     datos.forEach(f => {
-      const m = /^P-(\d+)$/.exec(String(f[COL.ID - 1]).trim());
+      const m = /^P-(\d+)$/.exec(textoDeCelda(f, COL.ID));
       if (m) mayor = Math.max(mayor, Number(m[1]));
     });
 
@@ -287,37 +311,52 @@ function procesarPendientes() {
       zonas: repartidores.filter(r => r.activo).map(r => normalizar(r.zona)),
       ocupados: entregasProgramadas(datos),
       siguiente: mayor + 1,
-      hoy: new Date()
+      hoy: new Date(),
+      resumen: { procesados: 0, reintentos: 0, depurados: 0 }
     };
 
-    reintentarCorreosPendientes();
-
-  datos.forEach((fila, i) => {
-    const numFila = i + 2;
-    const estado = String(fila[COL.ESTADO - 1]).trim();
-  
-    const tieneDatos = [COL.CLIENTE, COL.CORREO, COL.ARREGLO, COL.DIRECCION, COL.ZONA, COL.FECHA]
-      .some(c => String(fila[c - 1]).trim() !== '');
-  
-    const tieneRecepcion = String(fila[COL.RECIBIDO - 1]).trim() !== '';
-  
-    try {
-      if (estado === '' && (tieneDatos || tieneRecepcion)) {
-        procesarFila(ctx, numFila, fila);
-      } else if (
-        estado === ESTADOS.ENTREGADO &&
-        (
-          String(fila[COL.SOLICITUD - 1]).trim() === '' ||
-          String(fila[COL.SOLICITUD - 1]).trim().startsWith('No enviada:')
-        )
-      ) {
-        solicitarCalificacion(ctx, numFila, fila);
+    datos.forEach((fila, i) => {
+      const numFila = i + 2;
+      const estado = textoDeCelda(fila, COL.ESTADO);
+      try {
+        if (estado === '') {
+          if (filaConContenido(fila)) {
+            procesarFila(ctx, numFila, fila);
+            ctx.resumen.procesados++;
+          }
+        } else if (estado === ESTADOS.SIN_CUPO || estado === ESTADOS.ERROR) {
+          limpiarAsignacionResidual(ctx, numFila, fila, estado);
+        } else if (estado === ESTADOS.ASIGNADO || estado === ESTADOS.ENTREGADO) {
+          if (!tieneAsignacion(fila)) {
+            marcarInconsistente(ctx, numFila, fila, estado);
+          } else {
+            if (estado === ESTADOS.ASIGNADO && textoDeCelda(fila, COL.CONFIRMACION) === '') {
+              reenviarConfirmacion(ctx, numFila, fila);
+            }
+            if (estado === ESTADOS.ENTREGADO && solicitudPendiente(fila)) {
+              solicitarCalificacion(ctx, numFila, fila);
+            }
+          }
+        }
+      } catch (err) {
+        if (estado === '') {
+          // Un pedido que no se pudo procesar se marca para no reintentarlo sin fin.
+          hoja.getRange(numFila, COL.REPARTIDOR, 1, 4)
+            .setValues([['', '', ESTADOS.ERROR, 'Falla interna: ' + (err.message || err)]]);
+          avisarDueno(ctx, 'Falla al procesar la fila ' + numFila, String(err.stack || err));
+        } else {
+          // Un pedido ya procesado conserva su estado; el siguiente ciclo vuelve a intentarlo.
+          registrarBitacora(libro, 'falla', 'Fila ' + numFila + ' (' + estado + '): ' + (err.message || err));
+        }
       }
-    } catch (err) {
-      hoja.getRange(numFila, COL.ESTADO, 1, 2).setValues([[ESTADOS.ERROR, 'Falla interna: ' + (err.message || err)]]);
-      avisarDueno(ctx, 'Falla al procesar la fila ' + numFila, String(err.stack || err));
+    });
+
+    const r = ctx.resumen;
+    if (r.procesados + r.reintentos + r.depurados > 0) {
+      const origen = evento && evento['trigger-uid'] ? 'disparador programado' : 'manual o por formulario';
+      registrarBitacora(libro, 'procesarPendientes', origen + ': ' + r.procesados + ' pedidos procesados, ' +
+        r.reintentos + ' correos reenviados o solicitados, ' + r.depurados + ' filas depuradas');
     }
-  });
   } finally {
     lock.releaseLock();
   }
@@ -325,18 +364,10 @@ function procesarPendientes() {
 
 function procesarFila(ctx, numFila, fila) {
   const hoja = ctx.hoja;
-  const id = String(fila[COL.ID - 1]).trim() || ('P-' + ('0000' + (ctx.siguiente++)).slice(-4));
+  const id = textoDeCelda(fila, COL.ID) || ('P-' + ('0000' + (ctx.siguiente++)).slice(-4));
   const recibido = fila[COL.RECIBIDO - 1] || new Date();
-  const pedido = {
-    id: id,
-    cliente: String(fila[COL.CLIENTE - 1]).trim(),
-    correo: String(fila[COL.CORREO - 1]).trim(),
-    arreglo: String(fila[COL.ARREGLO - 1]).trim(),
-    direccion: String(fila[COL.DIRECCION - 1]).trim(),
-    zona: String(fila[COL.ZONA - 1]).trim(),
-    fecha: fila[COL.FECHA - 1],
-    franja: String(fila[COL.FRANJA - 1]).trim()
-  };
+  const pedido = pedidoDeFila(fila);
+  pedido.id = id;
 
   hoja.getRange(numFila, COL.ID, 1, 2).setValues([[id, recibido]]);
   const fecha = parsearFecha(pedido.fecha);
@@ -354,81 +385,63 @@ function procesarFila(ctx, numFila, fila) {
   }
 
   const cambioFranja = pedido.franja && normalizar(resultado.franja) !== normalizar(pedido.franja);
-  let detalle = cambioFranja ? 'La franja pedida estaba llena; se asignó ' + resultado.franja : '';
+  const detalle = cambioFranja ? 'La franja pedida estaba llena; se asignó ' + resultado.franja : '';
+  // Columnas contiguas: Repartidor, Hora confirmada, Estado y Detalle.
   hoja.getRange(numFila, COL.REPARTIDOR, 1, 4)
     .setValues([[resultado.repartidor.nombre, resultado.hora, ESTADOS.ASIGNADO, detalle]]);
   ctx.ocupados.push({ repartidor: resultado.repartidor.nombre, fecha: claveFecha(fecha), hora: resultado.hora });
 
-    const cuando = formatearFecha(fecha) + ' a las ' + resultado.hora;
-
-  const correosPendientes = [];
-
-  const correoCliente = enviar(
-    pedido.correo,
-    'Tu pedido ' + id + ' está confirmado',
-    'Hola ' + pedido.cliente + ',\n\n' +
-    'Confirmamos tu pedido ' + id + ' (' + pedido.arreglo + ').\n' +
-    'Entrega: ' + cuando + '\n' +
-    'Dirección: ' + pedido.direccion + '\n' +
-    'Repartidor: ' + resultado.repartidor.nombre + '\n\n' +
-    'Gracias por tu compra.\n' + ctx.config.nombre_floreria
-  );
-
-  if (correoCliente) {
-    correosPendientes.push({
-      destino: pedido.correo,
-      asunto: 'Tu pedido ' + id + ' está confirmado',
-      cuerpo: 'Hola ' + pedido.cliente + ',\n\n' +
-        'Confirmamos tu pedido ' + id + ' (' + pedido.arreglo + ').\n' +
-        'Entrega: ' + cuando + '\n' +
-        'Dirección: ' + pedido.direccion + '\n' +
-        'Repartidor: ' + resultado.repartidor.nombre + '\n\n' +
-        'Gracias por tu compra.\n' + ctx.config.nombre_floreria
-    });
-  }
-
-  if (resultado.repartidor.correo) {
-    const asuntoRepartidor = 'Nueva entrega ' + id + ' el ' + cuando;
-    const cuerpoRepartidor =
-      'Pedido ' + id + ': ' + pedido.arreglo + '\n' +
-      'Cliente: ' + pedido.cliente + '\n' +
-      'Dirección: ' + pedido.direccion + ' (zona ' + pedido.zona + ')\n' +
-      'Entrega: ' + cuando + '\n\n' +
-      'Cuando la entregues, cambia el Estado a "Entregado" en la hoja Pedidos.';
-
-    const correoRepartidor = enviar(
-      resultado.repartidor.correo,
-      asuntoRepartidor,
-      cuerpoRepartidor
-    );
-
-    if (correoRepartidor) {
-      correosPendientes.push({
-        destino: resultado.repartidor.correo,
-        asunto: asuntoRepartidor,
-        cuerpo: cuerpoRepartidor
-      });
-    }
-  }
-
-  if (correosPendientes.length > 0) {
-    PropertiesService.getScriptProperties().setProperty(
-      'CORREOS_PENDIENTES_' + id,
-      JSON.stringify(correosPendientes)
-    );
-
-    hoja.getRange(numFila, COL.DETALLE).setValue(
-      (detalle ? detalle + '; ' : '') +
-      'Correos pendientes de reintento: ' +
-      correosPendientes.map(c => c.destino).join(', ')
-    );
-  }
+  notificarAsignacion(ctx, numFila, pedido, fecha, resultado.repartidor, resultado.hora, detalle, false);
 }
 
-/** Pedido con error o sin cupo: queda marcado y se avisa al dueño (y al cliente si hay correo). */
+/**
+ * Confirma al cliente (y avisa al repartidor). La columna "Confirmación enviada" solo se llena si el
+ * correo al cliente salió; si falla queda una nota en Detalle y procesarPendientes lo reintenta.
+ */
+function notificarAsignacion(ctx, numFila, pedido, fecha, repartidor, hora, detalle, soloCliente) {
+  const cuando = formatearFecha(fecha) + ' a las ' + hora;
+  const fallaCliente = enviar(pedido.correo, 'Tu pedido ' + pedido.id + ' está confirmado',
+    'Hola ' + pedido.cliente + ',\n\n' +
+    'Confirmamos tu pedido ' + pedido.id + ' (' + pedido.arreglo + ').\n' +
+    'Entrega: ' + cuando + '\n' +
+    'Dirección: ' + pedido.direccion + '\n' +
+    'Repartidor: ' + repartidor.nombre + '\n\n' +
+    'Gracias por tu compra.\n' + ctx.config.nombre_floreria);
+
+  let fallaRepartidor = null;
+  if (!soloCliente && repartidor.correo) {
+    fallaRepartidor = enviar(repartidor.correo, 'Nueva entrega ' + pedido.id + ' el ' + cuando,
+      'Pedido ' + pedido.id + ': ' + pedido.arreglo + '\n' +
+      'Cliente: ' + pedido.cliente + (pedido.telefono ? ' (tel. ' + pedido.telefono + ')' : '') + '\n' +
+      'Dirección: ' + pedido.direccion + ' (zona ' + pedido.zona + ')\n' +
+      'Entrega: ' + cuando + '\n\n' +
+      'Cuando la entregues, cambia el Estado a "Entregado" en la hoja Pedidos.');
+  }
+
+  // También se quita la nota de la versión anterior ("Correo no enviado: ...") si el reintento salió bien.
+  let nuevo = sinNota(sinNota(detalle, NOTA_CONFIRMACION), 'Correo no enviado');
+  if (fallaCliente) nuevo = conNota(nuevo, NOTA_CONFIRMACION + fallaCliente);
+  if (fallaRepartidor) nuevo = conNota(nuevo, 'Aviso al repartidor no enviado: ' + fallaRepartidor);
+  if (nuevo !== detalle) ctx.hoja.getRange(numFila, COL.DETALLE).setValue(nuevo);
+  if (!fallaCliente) ctx.hoja.getRange(numFila, COL.CONFIRMACION).setValue(new Date());
+}
+
+/** Pedido Asignado cuya confirmación no salió: se vuelve a mandar solo al cliente. */
+function reenviarConfirmacion(ctx, numFila, fila) {
+  const pedido = pedidoDeFila(fila);
+  const fecha = parsearFecha(pedido.fecha);
+  if (!fecha || !correoValido(pedido.correo)) return;
+  notificarAsignacion(ctx, numFila, pedido, fecha, { nombre: textoDeCelda(fila, COL.REPARTIDOR), correo: '' },
+    horaTexto(fila[COL.HORA - 1]), textoDeCelda(fila, COL.DETALLE), true);
+  ctx.resumen.reintentos++;
+}
+
+/**
+ * Pedido con error o sin cupo: queda marcado, sin repartidor ni hora, y se avisa al dueño
+ * (y al cliente si hay correo).
+ */
 function cerrarSinAsignar(ctx, numFila, pedido, estado, motivo) {
-  ctx.hoja.getRange(numFila, COL.REPARTIDOR, 1, 4)
-    .setValues([['', '', estado, motivo]]);
+  ctx.hoja.getRange(numFila, COL.REPARTIDOR, 1, 4).setValues([['', '', estado, motivo]]);
   avisarDueno(ctx, estado + ': pedido ' + pedido.id,
     'El pedido ' + pedido.id + ' de "' + pedido.cliente + '" quedó en estado ' + estado + '.\n\nMotivo: ' + motivo +
     '\n\nRevísalo en la hoja Pedidos (fila ' + numFila + ').');
@@ -441,37 +454,95 @@ function cerrarSinAsignar(ctx, numFila, pedido, estado, motivo) {
   }
 }
 
-/** Entregado -> manda al cliente la liga del formulario con el ID del pedido ya escrito. */
-function solicitarCalificacion(ctx, numFila, fila) {
-  const id = String(fila[COL.ID - 1]).trim();
-  const correo = String(fila[COL.CORREO - 1]).trim();
-  const formulario = FormApp.openById(PropertiesService.getScriptProperties().getProperty('ID_FORM_CALIFICACION'));
-  const pregunta = formulario.getItems(FormApp.ItemType.TEXT)[0].asTextItem();
-  const liga = formulario.createResponse().withItemResponse(pregunta.createResponse(id)).toPrefilledUrl();
+/** Un pedido Sin cupo o con Error no puede conservar repartidor ni hora: se limpian y se deja constancia. */
+function limpiarAsignacionResidual(ctx, numFila, fila, estado) {
+  const repartidor = textoDeCelda(fila, COL.REPARTIDOR);
+  const hora = textoDeCelda(fila, COL.HORA);
+  if (!repartidor && !hora) return;
+  const nota = 'Se quitó la asignación residual (' + [repartidor, hora].filter(x => x).join(' ') +
+    ') porque el estado es ' + estado;
+  ctx.hoja.getRange(numFila, COL.REPARTIDOR, 1, 2).setValues([['', '']]);
+  ctx.hoja.getRange(numFila, COL.DETALLE).setValue(conNota(textoDeCelda(fila, COL.DETALLE), nota));
+  registrarBitacora(ctx.libro, 'depuración', 'Fila ' + numFila + ': ' + nota);
+  ctx.resumen.depurados++;
+}
 
-  const falla = enviar(correo, 'Tu pedido ' + id + ' fue entregado: cuéntanos cómo te fue',
-    'Hola ' + fila[COL.CLIENTE - 1] + ',\n\nTu pedido ' + id + ' ya fue entregado. ' +
-    '¿Nos regalas un minuto para calificar la entrega?\n' + liga + '\n\nGracias.\n' + ctx.config.nombre_floreria);
-  ctx.hoja.getRange(numFila, COL.SOLICITUD).setValue(falla ? 'No enviada: ' + falla : new Date());
+/** Asignado o Entregado sin repartidor u hora no se puede cumplir: pasa a Error y se avisa al dueño. */
+function marcarInconsistente(ctx, numFila, fila, estado) {
+  const motivo = 'Estado inconsistente: marcado ' + estado + ' sin repartidor u hora';
+  ctx.hoja.getRange(numFila, COL.ESTADO, 1, 2).setValues([[ESTADOS.ERROR, motivo]]);
+  avisarDueno(ctx, 'Estado inconsistente: pedido ' + (textoDeCelda(fila, COL.ID) || 'fila ' + numFila),
+    motivo + '.\n\nRevísalo en la hoja Pedidos (fila ' + numFila + ').');
+  registrarBitacora(ctx.libro, 'depuración', 'Fila ' + numFila + ': ' + motivo);
+  ctx.resumen.depurados++;
+}
+
+/** Pendiente = nunca se envió, o quedó con el texto "No enviada" de la versión anterior. */
+function solicitudPendiente(fila) {
+  const solicitud = textoDeCelda(fila, COL.SOLICITUD);
+  return solicitud === '' || solicitud.indexOf('No enviada') === 0;
+}
+
+/**
+ * Entregado -> manda al cliente la liga del formulario con el ID del pedido ya escrito.
+ * Si el envío falla por algo transitorio, la columna queda vacía y el siguiente ciclo lo reintenta.
+ */
+function solicitarCalificacion(ctx, numFila, fila) {
+  const id = textoDeCelda(fila, COL.ID);
+  const correo = textoDeCelda(fila, COL.CORREO);
+  const detalle = textoDeCelda(fila, COL.DETALLE);
+
+  if (!correoValido(correo)) {
+    ctx.hoja.getRange(numFila, COL.SOLICITUD).setValue('No aplica: correo del cliente no válido');
+    return;
+  }
+
+  let falla = null;
+  try {
+    const formulario = FormApp.openById(PropertiesService.getScriptProperties().getProperty('ID_FORM_CALIFICACION'));
+    const pregunta = formulario.getItems(FormApp.ItemType.TEXT)[0].asTextItem();
+    const liga = formulario.createResponse().withItemResponse(pregunta.createResponse(id)).toPrefilledUrl();
+    falla = enviar(correo, 'Tu pedido ' + id + ' fue entregado: cuéntanos cómo te fue',
+      'Hola ' + textoDeCelda(fila, COL.CLIENTE) + ',\n\nTu pedido ' + id + ' ya fue entregado. ' +
+      '¿Nos regalas un minuto para calificar la entrega?\n' + liga + '\n\nGracias.\n' + ctx.config.nombre_floreria);
+  } catch (err) {
+    falla = String(err.message || err);
+  }
+
+  if (falla) {
+    ctx.hoja.getRange(numFila, COL.DETALLE)
+      .setValue(conNota(sinNota(detalle, NOTA_CALIFICACION), NOTA_CALIFICACION + falla));
+    return;
+  }
+  ctx.hoja.getRange(numFila, COL.SOLICITUD).setValue(new Date());
+  if (detalle.indexOf(NOTA_CALIFICACION) !== -1) {
+    ctx.hoja.getRange(numFila, COL.DETALLE).setValue(sinNota(detalle, NOTA_CALIFICACION));
+  }
+  ctx.resumen.reintentos++;
 }
 
 // ---------------------------------------------------------------- reporte
 
-/** Disparador diario (20:00). También se puede ejecutar a mano para la demo. */
-function reporteDiario() {
+/**
+ * Disparador diario. Apps Script lo ejecuta en algún momento entre las 20:00 y las 21:00 y la hora
+ * exacta no se puede fijar. También se puede ejecutar a mano para la demo.
+ * Cada ejecución queda anotada en la pestaña Bitácora.
+ */
+function reporteDiario(evento) {
   const libro = abrirLibro();
   const config = leerConfig(libro);
   const hoja = libro.getSheetByName(HOJAS.PEDIDOS);
   const hoy = new Date();
   const clave = claveFecha(hoy);
+  const origen = evento && evento['trigger-uid'] ? 'disparador programado (ventana 20:00 a 21:00)' : 'ejecución manual';
 
   const filas = hoja.getLastRow() < 2 ? [] :
     hoja.getRange(2, 1, hoja.getLastRow() - 1, ENCABEZADOS.length).getValues();
   const pedidos = filas.map(f => ({
-    estado: String(f[COL.ESTADO - 1]).trim(),
-    fecha: claveFechaPedido(f[COL.FECHA - 1]),
-    recibido: esFecha(f[COL.RECIBIDO - 1]) ? claveFecha(f[COL.RECIBIDO - 1]) : '',
-    repartidor: String(f[COL.REPARTIDOR - 1]).trim(),
+    estado: textoDeCelda(f, COL.ESTADO),
+    fecha: claveDeCelda(f[COL.FECHA - 1]),
+    recibido: claveDeCelda(f[COL.RECIBIDO - 1]),
+    repartidor: textoDeCelda(f, COL.REPARTIDOR),
     calificacion: typeof f[COL.CALIFICACION - 1] === 'number' ? f[COL.CALIFICACION - 1] : NaN
   }));
   const r = resumenDelDia(pedidos, clave);
@@ -479,7 +550,7 @@ function reporteDiario() {
   const porRepartidor = Object.keys(r.porRepartidor).length === 0
     ? '  (ninguna)'
     : Object.keys(r.porRepartidor).map(n => '  ' + n + ': ' + r.porRepartidor[n]).join('\n');
-  enviar(config.correo_dueno, '[' + config.nombre_floreria + '] Reporte del ' + formatearFecha(hoy),
+  const falla = enviar(config.correo_dueno, '[' + config.nombre_floreria + '] Reporte del ' + formatearFecha(hoy),
     'Reporte del ' + formatearFecha(hoy) + '\n\n' +
     'Pedidos recibidos hoy: ' + r.recibidosHoy + '\n\n' +
     'Entregas programadas para hoy: ' + r.programadas + '\n' +
@@ -494,4 +565,7 @@ function reporteDiario() {
     '  Con error: ' + r.totalErrores + '\n\n' +
     'Calificación promedio: ' +
     (r.promedio === null ? 'sin calificaciones todavía' : r.promedio + ' de 5 (' + r.calificaciones + ' respuestas)'));
+
+  registrarBitacora(libro, 'reporteDiario', origen + ': ' +
+    (falla ? 'NO se envió (' + falla + ')' : 'enviado al correo del dueño; ' + pedidos.length + ' pedidos en la hoja'));
 }
